@@ -1,0 +1,332 @@
+---
+title: 'Building PR previews and improving DX in a constrained environment'
+description: 'Unlocking more contributions by reducing the review bottleneck with PR previews, a setup-free local development workflow, strong distribution and UX.'
+publishedAt: '2026-10-10'
+categories:
+  - 'Productivity'
+locale: 'en'
+---
+
+import { BarChart, LineChart } from '~/components/charts'
+
+Today, anyone at work can verify their agents' output in one click and run the app locally with one command. Building the tools was only half the work. The other half was distribution and UX, so anyone could ship a change without asking an engineer for help.
+
+For years, reviewing a frontend pull request at work meant pulling the branch and
+running it yourself.
+
+It wasn't for lack of wanting previews. The usual way to do this is to build the PR's
+bundle, upload it to a bucket, and share a link. That doesn't work for us, because our
+frontend doesn't own its HTML page (yet, we're working towards that). For legacy
+reasons, the backend renders the HTML, injects the session and the app's starting
+state into it, and only serves it from each customer account's own subdomain.
+
+```mermaid
+sequenceDiagram
+    accTitle: Where the page comes from
+    accDescr: The browser requests the app from the customer account's subdomain. The backend renders the HTML with the session, the app's starting state, and a script tag pointing at the bundle on the CDN. The browser then loads the bundle from the CDN, and the app calls the backend's API from the same subdomain.
+    participant browser as Browser
+    participant backend as Backend<br/>acme.example.com
+    participant cdn as CDN
+    browser->>backend: GET /app
+    backend-->>browser: HTML with the session,<br/>the starting state and a script tag
+    browser->>cdn: load the bundle
+    cdn-->>browser: frontend bundle
+    browser->>backend: API calls, same origin
+```
+
+This architecture also made the local development onboarding painful. Each contributor
+had two options:
+
+1. Running the full stack locally (with the backend and all its dependencies
+   included), which needed a lot of resources and didn't work well with Git worktrees.
+2. Running the frontend app against a remote production backend on production-like
+   test subdomains, which most contributors chose, but which had a high-friction
+   onboarding. The setup included: mitmproxy with a trusted certificate authority, a
+   third-party proxy switcher extension, a fake hostname over HTTPS, and one hardcoded
+   port.
+
+The initial onboarding usually took about two hours for engineers. Non-technical
+contributors needed an engineer to drop their work and spend up to a couple of hours
+setting up their machine. We weren't happy about it, but other things always got
+prioritized instead. We also thought we would do it once we had resolved the legacy
+architectural reasons leading our backend to serve the frontend bundle.
+
+Then agentic coding tools arrived and the incentives changed. Engineers started
+running several agents in parallel, and our internal cloud agent let designers,
+product managers, customer success managers, and execs open PRs of their own. Like the
+rest of the industry, we hit a code review bottleneck: we had invested in writing code
+faster, not reviewing it faster, and prioritizing reviews brought only marginal
+improvements.
+
+More PRs meant more branches to pull and run. Without PR previews, non-engineers
+couldn't check whether the agent built what they wanted unless they set up their
+machine, learned Git, and pulled the branch. Some didn't, and asked an engineer for
+review anyway. Engineers ended up doing adversarial product reviews on top of code
+review, because nobody else had seen the change running.
+
+Weekly merged PRs from our internal coding agent grew nearly 10x between late August
+and early October.
+
+<BarChart
+  client:visible
+  title="Weekly merged PRs from our internal coding agent (Aug 24 = 100)"
+  index="week"
+  series={{ agent: 'Relative volume' }}
+  data={[
+    { week: 'Aug 24', agent: 100 },
+    { week: 'Aug 31', agent: 200 },
+    { week: 'Sep 7', agent: 400 },
+    { week: 'Sep 14', agent: 400 },
+    { week: 'Sep 21', agent: 550 },
+    { week: 'Sep 28', agent: 800 },
+    { week: 'Oct 5', agent: 983 },
+  ]}
+/>
+
+In August and September 2026, it became obvious that we wouldn't be able to wait for
+the resolution of our architectural debt. We needed to find a solution. In September,
+I replaced both workflows with a browser extension:
+
+1. Sep 15: PR previews, from a link in the PR comment.
+2. Sep 28: local dev with no setup, two minutes instead of two hours.
+
+## One-click PR previews
+
+Since the page has to come from the backend, a preview has to start from a real page
+and change which bundle it loads. So we had two places to swap the bundle:
+
+1. The heavy way is a whole backend per PR: databases, queues, workers and all, just
+   to show some new JavaScript. We wanted to avoid that.
+
+2. The browser. The backend renders the page as usual, and something on the reviewer's
+   machine redirects the bundle request to the PR's build. The backend doesn't change
+   at all. The catch is that every reviewer needs that something installed and
+   working.
+
+The extension handles that. It keeps the browser-side redirect and scopes it to one tab. It creates a
+blank tab, installs a redirect rule that only applies to that tab, then navigates the
+tab to the app. Only that tab's app JavaScript and CSS change: they load from the
+PR's bundle, which CI uploaded to the preview CDN earlier. Every other tab, and every
+other request in that tab, goes to production as before.
+
+```mermaid
+flowchart LR
+    accTitle: One tab, two destinations
+    accDescr: A preview tab loads the page, API calls, login, and workers from the real app, rendered by the backend as usual. Only the app's JavaScript, CSS, and lazy chunks are redirected to the PR's build on the preview CDN.
+    tab["Preview tab"] --> page["HTML, API, login, workers"]
+    page --> app["Real app<br/>rendered by the backend"]
+    tab --> bundles["App JS, CSS, lazy chunks"]
+    bundles --> preview["PR build<br/>on the preview CDN"]
+```
+
+### How it works
+
+The extension always works in the same order: a blank tab, then the rule, then the
+app.
+
+```mermaid
+stateDiagram-v2
+    accTitle: A preview tab's life
+    accDescr: The extension creates a blank tab, installs the redirect rule for that tab, then navigates it to the app. If installing the rule or navigating fails, it removes the rule and closes the tab. Once the preview is open, closing the tab removes its rule.
+    direction LR
+    [*] --> Blank: create a blank tab
+    Blank --> Ruled: install rule for this tab
+    Ruled --> Open: navigate to the app
+    Blank --> Closed: rule install fails
+    Ruled --> Closed: navigation fails
+    Open --> Closed: user closes the tab
+    Closed --> [*]: rule removed
+```
+
+The order matters because a rule only redirects requests made after it exists. If the
+tab started loading the app first, the production bundle would load instead.
+
+The rule itself is a tab-scoped `declarativeNetRequest` session rule, enabling users
+to have multiple PR review tabs in parallel without overhead. It only does one thing:
+use regex-based network-level redirects from the production bundle address to the PR
+bundle address.
+
+```mermaid
+sequenceDiagram
+    accTitle: Both requests land on the PR build
+    accDescr: The preview tab asks the production CDN for the hashed entry bundle, and the tab's rule redirects it to example.app.js on the PR build. The script tag still holds the production URL, so the entry asks the production CDN for lazy chunk 42 too, and the rule's chunk branch redirects that request to the PR build as well.
+    participant tab as Preview tab
+    participant rule as Tab's rule
+    participant pr as PR build
+    tab->>rule: example.app.3f9c1a.js<br/>on the production CDN
+    rule->>pr: example.app.js
+    pr-->>tab: the PR's entry bundle
+    Note over tab: the script tag still says production
+    tab->>rule: 42.example.app.js<br/>on the production CDN
+    rule->>pr: 42.example.app.js
+    pr-->>tab: the PR's chunk 42
+```
+
+Users don't have to do anything: the redirect is as invisible to them as it is to the
+app code, since it happens at the network level. For a reviewer, a preview is one
+click on the "Ready" link in the PR comment, nothing else.
+
+Say you click Ready on PR #1234. The link only points back at the PR page, with the
+preview's address, the PR number, and the commit in its fragment. Without the
+extension, that's all that happens. With it, a content script on GitHub catches the
+click and hands those details to the extension, which checks that the click came from
+that PR's page before opening the new tab.
+
+## Local dev with the same extension
+
+The local dev workflow reuses the preview mechanism: the same tab-scoped redirect,
+pointed at your dev server instead of the preview CDN. That's it.
+
+### How it works
+
+From the user's point of view, it's one command: `pnpm dev`. A tab opens on the hosted
+app, running your code.
+
+```mermaid
+sequenceDiagram
+    accTitle: From pnpm dev to a dev tab
+    accDescr: You run pnpm dev. It starts the dev server on a free port, then opens a launcher page that tells the extension which port and which app to use. The extension opens a tab on the hosted app with its bundles redirected to the dev server, so you see the hosted app running your code.
+    actor you as You
+    participant cli as pnpm dev
+    participant ext as Extension
+    participant tab as Dev tab
+    you->>cli: run pnpm dev
+    cli->>cli: start the dev server<br/>on a free port
+    cli->>ext: launcher page with<br/>the port and the app
+    ext->>tab: open the app, redirect<br/>its bundles to that port
+    tab-->>you: the hosted app<br/>running your code
+```
+
+A terminal can't talk to a browser extension, so `pnpm dev` opens a small launcher
+page once the first build is ready. The extension reads the port and the app from it,
+then follows the same steps as a PR preview: blank tab, rule, app. The dev server runs
+on plain `http://localhost`, which browsers already trust, so there's no certificate
+to install.
+
+It helped engineers too. I often run several checkouts at once, one per coding agent,
+each with its own dev server. The proxy's single hardcoded port made that impossible.
+Now each `pnpm dev` takes the next free port and gets its own tab.
+
+```mermaid
+flowchart LR
+    accTitle: One port and one tab per worktree
+    accDescr: Three git worktrees each run pnpm dev on their own port, 8080, 8081, and 8082. Each port has its own browser tab with its own redirect rule. All three tabs load the same hosted app, and only their app bundles come from their own dev server.
+    a["Worktree A<br/>localhost:8080"] --> ta["Tab A<br/>rule for 8080"]
+    b["Worktree B<br/>localhost:8081"] --> tb["Tab B<br/>rule for 8081"]
+    c["Worktree C<br/>localhost:8082"] --> tc["Tab C<br/>rule for 8082"]
+    ta --> app["One hosted app<br/>page, API, login"]
+    tb --> app
+    tc --> app
+```
+
+The extension popup lists the open dev tabs with each server's git branch, so you can
+tell which agent's work you're looking at.
+
+## Same redirect mechanism, different adoption
+
+### Better packaging
+
+In February, one engineer had set up a Requestly-based workflow for their own reviews. Nobody else
+picked it up, and they rarely used it themselves. This workflow and the extension do the same thing: they redirect the app's bundles to the PR's build on the preview CDN.
+
+In April a change broke the Requestly-based workflow, and nobody noticed until August. On the other hand, the extension spread across the company within two weeks because it made the adoption dead simple.
+
+```mermaid
+flowchart TD
+    accTitle: Six steps against one click
+    accDescr: With Requestly, each preview took six steps: open the CI run, download the rule, import it into Requestly, enable it, hard-refresh, and later disable it. With the extension, each preview is one click on Ready in the PR comment.
+    subgraph requestly["Requestly"]
+        direction TB
+        r1["Open the CI run"] --> r2["Download the rule"]
+        r2 --> r3["Import it into Requestly"]
+        r3 --> r4["Enable it"]
+        r4 --> r5["Hard-refresh"]
+        r5 --> r6["Remember to disable it"]
+    end
+    subgraph extension["Extension"]
+        e1["Click Ready in the PR comment"]
+    end
+```
+
+As engineers, we can't expect people to use our tools just because they exist. A working tool isn't enough: it needs to meet the users where they are and improve their workflows in such an obvious way that they jump on it.
+
+For the PR previews, it meant a one-click workflow because non-technical users shouldn't have to understand Requestly regex-based rules. For the local dev, `pnpm dev`, the command everyone (their agent mostly) already ran, now opens the app in a dev tab and they can see the changes in real time without having to know about ports, proxies and certificates.
+
+### Distribution and UX are part of the tool
+
+That alone would have helped early adopters, not everyone else. To reach non-engineers,
+**you need to sell what the tools enable, not the tool itself**, and remove onboarding
+friction. They have other jobs, a problem they want fixed, and no interest in browser
+extensions or local dev setups. Most are still learning what it takes to ship a change
+with coding agents. If onboarding takes 5+ steps buried in an old Slack post, they won't
+do it.
+
+In this case, the extension is already installed and enabled for every user. It rolls out through an internal distribution pipeline that guarantees 100% availability and automatic updates across the company, so "install & enable the extension" isn't an onboarding step anymore.
+
+When I announced PR previews, I barely mentioned the extension. I told people they could now verify their agents' output in one click.
+
+Then people started changing it. Within two weeks, a colleague added a reset action,
+another added staging URLs, and others shipped small quality-of-life improvements. The
+extension shipped 12 releases in its first 14 days.
+
+That's the other payoff of putting a tool in everyone's browser: people notice what's
+missing, and they improve it.
+
+## Shipping an internal extension without the Web Store
+
+Most teams assume an internal browser extension means a Chrome Web Store listing and a
+review queue. We didn't want an internal tool to be publicly available, so we skipped
+both and shipped it through an internal distribution pipeline instead.
+
+```mermaid
+flowchart LR
+    accTitle: From a merge to every laptop
+    accDescr: A merge on main triggers CI, which signs the extension package and publishes it to an internal distribution pipeline. The pipeline ensures 100% availability and automatic updates across every company browser.
+    merge["Merge on main"] --> ci["CI signs the package"]
+    ci --> pipeline["Internal distribution pipeline<br/>100% availability & updates"]
+    pipeline --> browsers["Every company browser"]
+```
+
+Say we merge a fix. CI signs the package with the same key as every release before it,
+so the extension keeps its ID, and publishes it to our internal distribution pipeline.
+The pipeline keeps every browser installed and up to date automatically, and the
+release job refuses to publish an older version so a release can't break or roll back
+anyone's install.
+
+Nobody installs it and nobody updates it. It's just there.
+
+## Workarounds are worth building
+
+Ultimately, this is all a workaround for our architectural technical debt. We're
+moving towards decoupling the frontend from the backend that serves it. Once the
+frontend owns its page, previews can be plain static hosting and `pnpm dev` can serve
+the app itself. Given the scale of a large, decade-old codebase, that migration is
+still a long way off. Until then, we can ship faster.
+
+It's early, and the numbers are noisy, so this groups them by two weeks relative to
+our early-July baseline. Through July and most of August, the median time from opening
+a PR to merging it stayed between 80% and 100% of that baseline. It dropped in the two
+weeks from Aug 31, before previews launched on Sep 15, so previews didn't start it. As
+reviewers leaned on previews, it stayed down between roughly 45% and 70% of baseline.
+
+<LineChart
+  client:visible
+  title="Median time from opening a PR to merging it (Jul 6 = 100%)"
+  index="weeks"
+  unit="%"
+  series={{ median: 'Relative median time' }}
+  data={[
+    { weeks: 'Jul 6', median: 100 },
+    { weeks: 'Jul 20', median: 98 },
+    { weeks: 'Aug 3', median: 82 },
+    { weeks: 'Aug 17', median: 95 },
+    { weeks: 'Aug 31', median: 43 },
+    { weeks: 'Sep 14', median: 67 },
+    { weeks: 'Sep 28', median: 48 },
+  ]}
+/>
+
+That's the win I care about. Over the same weeks, weekly merged PRs from our coding
+agent grew nearly 10x, often on behalf of designers, product managers, and other
+non-engineers. More contributors usually means slower reviews. Here, more people
+outside engineering now contribute, and PRs still merge faster than before.
