@@ -1,6 +1,20 @@
+---
+import { SOCIAL_LINKS } from '~/lib/site'
+---
+
 <footer class="relative flex justify-between border-t border-line px-6 py-3.5 text-[0.65rem] text-muted">
-  <a href="/rss.xml" class="hover:text-fg underline">
-    RSS
-  </a>
+  <div class="flex gap-4">
+    <a href="/rss.xml" class="hover:text-fg underline">
+      RSS
+    </a>
+    <a
+      href={SOCIAL_LINKS.twitter}
+      class="hover:text-fg underline"
+      target="_blank"
+      rel="noreferrer"
+    >
+      Twitter
+    </a>
+  </div>
   © {new Date().getFullYear()} Nicolas Toulemont
 </footer>

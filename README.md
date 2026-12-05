@@ -1,6 +1,6 @@
-# blog.understudy.build
+# understudy.build
 
-Source of my personal engineering blog, a static [Astro](https://astro.build) site served by Cloudflare Workers Static Assets.
+Source of understudy.build: my studies and engineering blog, a static [Astro](https://astro.build) site served by Cloudflare Workers Static Assets.
 
 ## Stack
 
@@ -45,4 +45,4 @@ After `pnpm install`, run `pnpm exec playwright install chromium` before startin
 | `pnpm test`    | Vitest unit tests                                      |
 | `pnpm e2e`     | Playwright browser tests (local only)                  |
 
-Pushes to `main` run the checks and deploy with `wrangler deploy`, which needs the `CLOUDFLARE_API_TOKEN` repository secret. `wrangler.jsonc` sets the 404 page and the `blog.understudy.build` custom domain; `public/_headers` and `public/_redirects` set cache headers and the legacy `/blog/en` and `/blog/fr` redirects.
+Pushes to `main` run the checks and deploy with `wrangler deploy`, which needs the `CLOUDFLARE_API_TOKEN` repository secret. `wrangler.jsonc` sets the 404 page and the `understudy.build` custom domain; `public/_headers` and `public/_redirects` set cache headers and the legacy `/blog/en` and `/blog/fr` redirects.

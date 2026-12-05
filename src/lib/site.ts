@@ -1,10 +1,10 @@
-export const SITE_URL = 'https://blog.understudy.build'
+export const SITE_URL = 'https://understudy.build'
 export const SITE_TITLE = 'understudy.build'
 export const SITE_DESCRIPTION =
-  'Web development content about React, TypeScript, GraphQL, Node, and software architecture.'
+  'The services and utilities I build for myself, then run and keep using, and what I learn building them.'
 
 export const SOCIAL_LINKS = {
-  github: 'https://github.com/understudy-build/blog',
+  github: 'https://github.com/understudy-build',
   twitter: 'https://twitter.com/n_toulemont',
 } as const
 
