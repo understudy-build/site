@@ -1,4 +1,4 @@
-import { CATEGORY_SLUGS, type CategorySlug, type CategoryName } from './categories'
+import type { CategoryName } from './categories'
 import { LOCALE_LABELS, SITE_URL, type SiteLocale } from './site'
 
 export interface BlogPostSummary {
@@ -116,11 +116,6 @@ export function toBlogSummary<
   }
 }
 
-export type SearchIndexItem = Pick<
-  BlogPostSummary,
-  'id' | 'title' | 'description' | 'categories'
->
-
 // Silent reading of non-fiction runs about 238 words a minute (Brysbaert 2019).
 // Readers skim code, so a code token counts as a quarter of a word, and MDX
 // imports and component tags count as nothing.
@@ -137,19 +132,4 @@ export function readingMinutes(body: string) {
   const code = countWords(body.match(FENCE)?.join('\n') ?? '')
   const prose = countWords(body.replace(FENCE, '').replace(MDX, ''))
   return Math.max(1, Math.ceil((prose + code * CODE_WEIGHT) / WORDS_PER_MINUTE))
-}
-
-export function filterPosts<T extends SearchIndexItem>(
-  posts: T[],
-  { query, category }: { query: string; category: CategorySlug | null },
-) {
-  const search = query.trim().toLowerCase()
-  return posts.filter(
-    (post) =>
-      (category === null ||
-        post.categories.some((value) => CATEGORY_SLUGS[value] === category)) &&
-      [post.title, post.description, ...post.categories].some((value) =>
-        value.toLowerCase().includes(search),
-      ),
-  )
 }

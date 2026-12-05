@@ -1,6 +1,6 @@
 ---
 import { render } from 'astro:content'
-import { PostPalette } from '~/components/PostPalette'
+import { SearchPalette } from '~/components/SearchPalette'
 import { PostCard } from '~/components/PostCard'
 import { Tag } from '~/components/Tag'
 import Prose from '~/components/Prose.astro'
@@ -8,6 +8,7 @@ import ReadingProgress from '~/components/ReadingProgress.astro'
 import TableOfContents from '~/components/TableOfContents.astro'
 import BaseLayout from '~/layouts/BaseLayout.astro'
 import { getAllPosts, getRelatedPosts, getTranslation, type BlogPost } from '~/lib/posts'
+import { getStudies } from '~/lib/studies'
 import { formatDisplayDate } from '~/lib/date'
 import { UI_STRINGS } from '~/lib/site'
 interface Props {
@@ -23,6 +24,14 @@ const searchPosts = allPosts
     description,
     categories,
   }))
+const searchStudies = (await getStudies()).map(
+  ({ url, title, description, categories }) => ({
+    url,
+    title,
+    description,
+    categories,
+  }),
+)
 const relatedPosts = getRelatedPosts(post, allPosts)
 const translation = getTranslation(post, allPosts)
 const { Content, headings } = await render(post.entry)
@@ -56,7 +65,12 @@ const hasContents = headings.some((heading) => heading.depth >= 2 && heading.dep
           ))}
         </div>
         <div class="order-1 mb-4 min-[56.01rem]:order-2">
-          <PostPalette posts={searchPosts} locale={post.locale} client:load />
+          <SearchPalette
+            studies={searchStudies}
+            posts={searchPosts}
+            locale={post.locale}
+            client:load
+          />
         </div>
         <h1 class="order-2 text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.15] font-bold tracking-[-0.02em] text-balance min-[56.01rem]:order-3 min-[56.01rem]:col-span-2">
           {post.title}

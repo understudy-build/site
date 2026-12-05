@@ -3,6 +3,7 @@ export const CATEGORY_NAMES = [
   'Architecture',
   'Career',
   'Data Structures',
+  'Data Visualization',
   'GraphQL',
   'Guardrails',
   'OSS',
@@ -18,6 +19,7 @@ export const CATEGORY_SLUGS = {
   React: 'react',
   GraphQL: 'graphql',
   'Data Structures': 'data',
+  'Data Visualization': 'dataviz',
   Animations: 'animations',
   Career: 'career',
   Architecture: 'architecture',
@@ -27,4 +29,3 @@ export const CATEGORY_SLUGS = {
   'Product Engineering': 'product-engineering',
   'Scaling Teams': 'scaling-teams',
 } as const satisfies Record<CategoryName, string>
-export type CategorySlug = (typeof CATEGORY_SLUGS)[CategoryName]

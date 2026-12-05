@@ -8,6 +8,10 @@ export async function GET() {
       loc: getAbsoluteUrl('/'),
       lastmod: new Date(latest.updatedAt ?? latest.publishedAt).toISOString(),
     },
+    {
+      loc: getAbsoluteUrl('/about'),
+      lastmod: new Date(latest.updatedAt ?? latest.publishedAt).toISOString(),
+    },
     ...posts.map((post) => ({
       loc: getAbsoluteUrl(post.url),
       lastmod: new Date(post.updatedAt ?? post.publishedAt).toISOString(),

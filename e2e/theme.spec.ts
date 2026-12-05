@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 for (const width of [1280, 390]) {
-  test(`theme toggle supports keyboard selection and persistence at ${width}px`, async ({
+  test(`dark is the default and the toggle persists a light pick at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.emulateMedia({ colorScheme: 'dark' })
+    // Dark even when the OS prefers light.
+    await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     const toggle = page.getByRole('button', { name: 'Toggle theme' })
     const html = page.locator('html')

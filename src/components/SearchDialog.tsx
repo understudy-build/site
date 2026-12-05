@@ -6,11 +6,12 @@ import { Tag } from './Tag'
 import {
   Command,
   CommandEmpty,
+  CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
 } from './ui/command'
-import type { SearchProps } from './PostPalette'
+import type { SearchLink, SearchProps } from './SearchPalette'
 import { UI_STRINGS } from '~/lib/site'
 
 interface Props extends SearchProps {
@@ -19,7 +20,14 @@ interface Props extends SearchProps {
   trigger: RefObject<HTMLButtonElement | null>
 }
 
-export function PostDialog({ posts, locale, open, onOpenChange, trigger }: Props) {
+export function SearchDialog({
+  studies,
+  posts,
+  locale,
+  open,
+  onOpenChange,
+  trigger,
+}: Props) {
   const input = useRef<HTMLInputElement>(null)
   const ui = UI_STRINGS[locale]
   function select(url: string) {
@@ -37,7 +45,7 @@ export function PostDialog({ posts, locale, open, onOpenChange, trigger }: Props
         >
           <div className="border-line flex items-center justify-between gap-4 border-b px-4 py-3">
             <Dialog.Title className="text-xs font-semibold uppercase">
-              {ui.searchPosts}
+              {ui.search}
             </Dialog.Title>
             <Dialog.Close
               aria-label={ui.closeSearch}
@@ -48,7 +56,7 @@ export function PostDialog({ posts, locale, open, onOpenChange, trigger }: Props
           </div>
           <Dialog.Description className="sr-only">{ui.searchHelp}</Dialog.Description>
           <Command
-            label={ui.searchPosts}
+            label={ui.search}
             loop
             filter={(_url, search, keywords = []) =>
               Math.max(
@@ -60,28 +68,19 @@ export function PostDialog({ posts, locale, open, onOpenChange, trigger }: Props
               )
             }
           >
-            <CommandInput
-              ref={input}
-              placeholder={ui.searchPlaceholder}
-              aria-label={ui.searchPosts}
-            />
-            <CommandList label={ui.posts}>
-              <CommandEmpty>{ui.noPosts}</CommandEmpty>
-              {posts.map((post) => (
-                <CommandItem
-                  key={post.url}
-                  value={post.url}
-                  keywords={[post.title, post.description, ...post.categories]}
-                  onSelect={() => select(post.url)}
-                >
-                  <span className="block font-semibold">{post.title}</span>
-                  <span className="text-muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    {post.categories.map((category) => (
-                      <Tag key={category} category={category} />
-                    ))}
-                  </span>
-                </CommandItem>
-              ))}
+            <CommandInput ref={input} placeholder={ui.search} aria-label={ui.search} />
+            <CommandList label={ui.search}>
+              <CommandEmpty>{ui.noResults}</CommandEmpty>
+              <CommandGroup heading={ui.studies}>
+                {studies.map((study) => (
+                  <Item key={study.url} link={study} onSelect={select} />
+                ))}
+              </CommandGroup>
+              <CommandGroup heading={ui.writing}>
+                {posts.map((post) => (
+                  <Item key={post.url} link={post} onSelect={select} />
+                ))}
+              </CommandGroup>
             </CommandList>
           </Command>
           <p className="border-line text-muted border-t px-4 py-2 text-[0.65rem]">
@@ -90,5 +89,22 @@ export function PostDialog({ posts, locale, open, onOpenChange, trigger }: Props
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+function Item({ link, onSelect }: { link: SearchLink; onSelect: (url: string) => void }) {
+  return (
+    <CommandItem
+      value={link.url}
+      keywords={[link.title, link.description, ...link.categories]}
+      onSelect={() => onSelect(link.url)}
+    >
+      <span className="block font-semibold">{link.title}</span>
+      <span className="text-muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        {link.categories.map((category) => (
+          <Tag key={category} category={category} />
+        ))}
+      </span>
+    </CommandItem>
   )
 }

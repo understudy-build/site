@@ -1,7 +1,9 @@
 # Each study is a card on the home page that links out, in this order.
 - id: mini-fsm
-  pitch: A minimal finite state machine over TypeScript tagged unions, with React, Vue, Solid and Svelte adapters.
-  link: https://github.com/understudy-build/mini-fsm
+  description: A minimal finite state machine over TypeScript tagged unions, with React, Vue, Solid and Svelte adapters.
+  categories: [OSS, Architecture]
+  url: https://github.com/understudy-build/mini-fsm
 - id: minimal-map-charts
-  pitch: 'Small map primitives for generative UI: a JSON spec of countries and values, checked and drawn as SVG from pre-projected sheets.'
-  link: https://github.com/understudy-build/minimal-map-charts
+  description: 'Small map primitives for generative UI: a JSON spec of countries and values, checked and drawn as SVG from pre-projected sheets.'
+  categories: [OSS, Data Visualization]
+  url: https://github.com/understudy-build/minimal-map-charts

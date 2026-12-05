@@ -1,49 +1,32 @@
 import { expect, test } from '@playwright/test'
 
-test('homepage combines search, topic filters and keyboard shortcuts', async ({
-  page,
-}) => {
+test('homepage lists the studies, which link out, and the writing', async ({ page }) => {
   await page.goto('/')
-  const grid = page.locator('[data-post-search]')
-  const shown = grid.getByRole('link').filter({ visible: true })
-  // Derive the count from the cards on screen so new posts don't break the test.
-  async function expectStatusToCountShownPosts() {
-    await expect(page.getByRole('status')).toHaveText(
-      new RegExp(`^${await shown.count()} posts? found\\.$`),
-    )
-  }
-  await expect(page.getByRole('link', { name: 'The Tree', exact: true })).toHaveCount(1)
-  await expect(page.getByRole('searchbox')).toBeVisible()
-  await page.keyboard.press('/')
-  await expect(page.getByRole('searchbox')).toBeFocused()
-  await page.getByRole('searchbox').fill('graphql')
+  const studies = page.getByRole('region', { name: 'Studies' })
+  const study = studies.getByRole('link', { name: 'mini-fsm', exact: true })
+  await expect(study).toHaveAttribute(
+    'href',
+    'https://github.com/understudy-build/mini-fsm',
+  )
+  await expect(study).toContainText('OSS')
+  const writing = page.getByRole('region', { name: 'Writing' })
+  await expect(writing.getByRole('link', { name: 'The Tree', exact: true })).toBeVisible()
+  // The newest post is featured above the sections, not repeated in Writing.
+  const newest = page.getByRole('link').filter({ hasText: 'Latest' })
+  await expect(newest).toHaveCount(1)
   await expect(
-    grid.getByRole('link', { name: 'GraphQL Typeguards', exact: true }),
-  ).toBeVisible()
-  await page.getByRole('button', { name: 'React', exact: true }).click()
-  await expect(
-    grid.getByRole('link', { name: 'GraphQL Typeguards', exact: true }),
-  ).toBeHidden()
-  await expectStatusToCountShownPosts()
-  await page.getByRole('button', { name: 'All', exact: true }).click()
-  await page.getByRole('searchbox').fill('no such post')
-  await expect(page.getByText('No posts match no such post.')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('searchbox')).toHaveValue('')
-  await page.getByRole('button', { name: 'Data Structures', exact: true }).click()
-  await expect(grid.getByRole('link', { name: 'The Tree', exact: true })).toBeVisible()
-  await expect(
-    grid.getByRole('link', { name: 'GraphQL Typeguards', exact: true }),
-  ).toBeHidden()
-  for (const card of await shown.all())
-    await expect(card).toContainText('Data Structures')
-  await expectStatusToCountShownPosts()
+    writing.getByRole('link', {
+      name: (await newest.getAttribute('aria-label'))!,
+      exact: true,
+    }),
+  ).toHaveCount(0)
 })
 
 test('posts remain readable and navigable without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/dark/)
   await page.getByRole('link', { name: /GraphQL Typeguards/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     'GraphQL Typeguards',

@@ -39,17 +39,10 @@ const {
 const canonical = getAbsoluteUrl(pathname)
 const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
 const imageUrl = image.startsWith('http') ? image : getAbsoluteUrl(image)
+// Dark is the default whatever the OS prefers; only a reader's own pick of light changes it.
 const themeBootScript = `
   (() => {
-    const storageKey = 'theme'
-    const storedTheme = localStorage.getItem(storageKey)
-    const theme =
-      storedTheme === 'light' || storedTheme === 'dark'
-        ? storedTheme
-        : window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light'
-
+    const theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
     document.documentElement.classList.toggle('dark', theme === 'dark')
     document.documentElement.style.colorScheme = theme
   })()
@@ -57,7 +50,7 @@ const themeBootScript = `
 ---
 
 <!doctype html>
-<html lang={locale} transition:animate="none">
+<html lang={locale} class="dark" transition:animate="none">
   <head>
     <ClientRouter />
     <meta charset="utf-8" />

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BlogPostSummary } from './post'
 import {
-  filterPosts,
   readingMinutes,
   getPostUrl,
   getTranslation,
@@ -133,28 +132,5 @@ describe('readingMinutes', () => {
     ].join('\n')
 
     expect(readingMinutes(body)).toBe(1)
-  })
-})
-
-describe('filterPosts', () => {
-  const posts = [
-    makePost({}),
-    makePost({
-      id: 'en/2022/tree',
-      title: 'Tree',
-      description: 'Traversal',
-      categories: ['Data Structures'],
-    }),
-  ]
-  it.each(['tree', 'Traversal', ' TREE ', 'data structures'])(
-    'searches each field with %s',
-    (query) => {
-      expect(filterPosts(posts, { query, category: null })).toEqual([posts[1]])
-    },
-  )
-  it('combines query and category', () => {
-    expect(filterPosts(posts, { query: 'tree', category: 'react' })).toEqual([])
-    expect(filterPosts(posts, { query: '', category: 'react' })).toEqual([posts[0]])
-    expect(filterPosts(posts, { query: '', category: null })).toEqual(posts)
   })
 })
