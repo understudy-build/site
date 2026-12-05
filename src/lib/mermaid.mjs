@@ -1,11 +1,32 @@
 import rehypeMermaid from 'rehype-mermaid'
 
+// Mermaid's own dark theme is all grays. These variables give nodes the blog's
+// dark accent, like the lavender of its default light theme, and keep subgraphs
+// and notes in the page's grays so they sit behind the nodes.
+const DARK = {
+  darkMode: true,
+  background: '#1c1c1c',
+  primaryColor: '#2a2350',
+  primaryTextColor: '#ececea',
+  primaryBorderColor: '#896cff',
+  secondaryColor: '#33333a',
+  tertiaryColor: '#212121',
+  lineColor: '#a6a6a1',
+  textColor: '#ececea',
+  edgeLabelBackground: '#333333',
+  noteBkgColor: '#2a2a2a',
+  noteTextColor: '#ececea',
+  noteBorderColor: '#5c5c5c',
+  clusterBkg: '#212121',
+  clusterBorder: '#4b4b4b',
+}
+
 export default function mermaid(options) {
   const light = rehypeMermaid({ ...options, prefix: 'mermaid-light' })
   const dark = rehypeMermaid({
     ...options,
     prefix: 'mermaid-dark',
-    mermaidConfig: { ...options.mermaidConfig, theme: 'dark' },
+    mermaidConfig: { ...options.mermaidConfig, theme: 'base', themeVariables: DARK },
   })
 
   return async (tree, file) => {
