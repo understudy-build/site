@@ -32,8 +32,9 @@ const examples = defineCollection({
 const studies = defineCollection({
   loader: file('./src/content/studies.yaml'),
   schema: z.object({
-    pitch: z.string().trim().min(1),
-    link: z.url(),
+    description: z.string().trim().min(1),
+    categories: z.array(z.enum(CATEGORY_NAMES)).min(1),
+    url: z.url(),
   }),
 })
 

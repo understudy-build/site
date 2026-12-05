@@ -1,11 +1,10 @@
 export const SITE_URL = 'https://understudy.build'
 export const SITE_TITLE = 'understudy.build'
-export const SITE_DESCRIPTION =
-  'The services and utilities I build for myself, then run and keep using, and what I learn building them.'
+export const SITE_DESCRIPTION = 'Thoughts, studies and stories about tech.'
 
 export const SOCIAL_LINKS = {
   github: 'https://github.com/understudy-build',
-  twitter: 'https://twitter.com/n_toulemont',
+  x: 'https://x.com/n_toulemont',
 } as const
 
 export const LOCALE_LABELS = {
@@ -29,12 +28,12 @@ interface UiStrings {
   copyFailed: string
   searchFailed: string
   browsePosts: string
-  searchPosts: string
-  searchPlaceholder: string
+  search: string
   searchHelp: string
   closeSearch: string
-  noPosts: string
-  posts: string
+  noResults: string
+  studies: string
+  writing: string
   adjacent: string
 }
 export const UI_STRINGS: Record<SiteLocale, UiStrings> = {
@@ -53,12 +52,12 @@ export const UI_STRINGS: Record<SiteLocale, UiStrings> = {
     adjacent: 'Adjacent posts',
     searchFailed: 'Search could not load.',
     browsePosts: 'Browse all posts',
-    searchPosts: 'Search posts',
-    searchPlaceholder: 'Search by title or topic…',
+    search: 'Search',
     searchHelp: '↑ ↓ to select · Enter to open · Esc to close',
     closeSearch: 'Close search',
-    noPosts: 'No posts found.',
-    posts: 'Posts',
+    noResults: 'Nothing found.',
+    studies: 'Studies',
+    writing: 'Writing',
   },
   fr: {
     published: 'Publié le',
@@ -75,11 +74,11 @@ export const UI_STRINGS: Record<SiteLocale, UiStrings> = {
     adjacent: 'Articles adjacents',
     searchFailed: 'Impossible de charger la recherche.',
     browsePosts: 'Voir tous les articles',
-    searchPosts: 'Rechercher un article',
-    searchPlaceholder: 'Rechercher par titre ou sujet…',
+    search: 'Rechercher',
     searchHelp: '↑ ↓ pour sélectionner · Entrée pour ouvrir · Échap pour fermer',
     closeSearch: 'Fermer la recherche',
-    noPosts: 'Aucun article trouvé.',
-    posts: 'Articles',
+    noResults: 'Aucun résultat.',
+    studies: 'Études',
+    writing: 'Articles',
   },
 }

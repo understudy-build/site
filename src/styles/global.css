@@ -47,6 +47,7 @@
   --cat-react: #e11d48;
   --cat-graphql: #db2777;
   --cat-data: #0891b2;
+  --cat-dataviz: #65a30d;
   --cat-animations: #ea580c;
   --cat-career: #2563eb;
   --cat-architecture: #7c3aed;
@@ -88,6 +89,7 @@
   --cat-react: #fb7185;
   --cat-graphql: #f472b6;
   --cat-data: #22d3ee;
+  --cat-dataviz: #a3e635;
   --cat-animations: #fb923c;
   --cat-career: #60a5fa;
   --cat-architecture: #a78bfa;
@@ -181,13 +183,6 @@
   .chip {
     @apply border-line bg-panel-2 text-muted hover:border-line-strong hover:text-fg inline-flex h-[1.875rem] cursor-pointer items-center gap-[0.45rem] border px-[0.6rem] text-[0.7rem];
   }
-  /* The selected chip takes its category's color; "All" has none and takes the accent. */
-  .chip[aria-pressed='true'] {
-    --cat: var(--accent);
-    background: color-mix(in oklab, var(--cat) 14%, var(--panel-2));
-    border-color: color-mix(in oklab, var(--cat) 60%, var(--line));
-    color: var(--fg);
-  }
 }
 [data-cat='react'] {
   --cat: var(--cat-react);
@@ -197,6 +192,9 @@
 }
 [data-cat='data'] {
   --cat: var(--cat-data);
+}
+[data-cat='dataviz'] {
+  --cat: var(--cat-dataviz);
 }
 [data-cat='animations'] {
   --cat: var(--cat-animations);

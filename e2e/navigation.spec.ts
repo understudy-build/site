@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('cards prefetch and support back and forward navigation', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Writing' })).toBeVisible()
   await page.getByRole('button', { name: 'Toggle theme' }).click()
   const prefetched = page.waitForResponse(
     (response) =>
@@ -18,14 +18,13 @@ test('cards prefetch and support back and forward navigation', async ({ page }) 
     'href',
     'https://understudy.build/blog/2022/the-tree',
   )
-  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.locator('html')).not.toHaveClass(/dark/)
 
   await page.getByRole('link', { name: 'Get method', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Get method', exact: true })).toHaveClass(
     /is-active/,
   )
   await page.getByRole('link', { name: 'understudy.build home', exact: true }).click()
-  await page.getByRole('searchbox').fill('graphql')
   await expect(
     page.getByRole('link', { name: 'GraphQL Typeguards', exact: true }),
   ).toBeVisible()
@@ -33,7 +32,7 @@ test('cards prefetch and support back and forward navigation', async ({ page }) 
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('The Tree')
   await page.goForward()
-  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Writing' })).toBeVisible()
 })
 
 test('legacy locale URLs redirect permanently', async ({ request }) => {

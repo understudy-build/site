@@ -1,0 +1,20 @@
+---
+import About from '~/content/about.mdx'
+import BaseLayout from '~/layouts/BaseLayout.astro'
+---
+
+<BaseLayout
+  title="About"
+  description="Nicolas Toulemont, Staff software engineer in Paris: how I got here, what I work on and how I work."
+>
+  <main class="relative">
+    <article class="max-w-[46rem] bg-bg px-5 pt-10 pb-12 min-[56.01rem]:px-6">
+      <h1 class="text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.15] font-bold tracking-[-0.02em]">
+        About
+      </h1>
+      <div class="prose mt-8">
+        <About />
+      </div>
+    </article>
+  </main>
+</BaseLayout>

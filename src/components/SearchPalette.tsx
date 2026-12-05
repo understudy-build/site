@@ -5,21 +5,27 @@ import type { BlogPostSummary } from '~/lib/post'
 import { UI_STRINGS, type SiteLocale } from '~/lib/site'
 import { ErrorBoundary } from './ErrorBoundary'
 
+export type SearchLink = Pick<
+  BlogPostSummary,
+  'url' | 'title' | 'description' | 'categories'
+>
+
 export interface SearchProps {
-  posts: Pick<BlogPostSummary, 'url' | 'title' | 'description' | 'categories'>[]
+  studies: SearchLink[]
+  posts: SearchLink[]
   locale: SiteLocale
 }
 
 // Loaded the first time a reader opens search.
-const PostDialog = lazy(() =>
-  import('./PostDialog').then(({ PostDialog }) => ({ default: PostDialog })),
+const SearchDialog = lazy(() =>
+  import('./SearchDialog').then(({ SearchDialog }) => ({ default: SearchDialog })),
 )
 
 // Idle until the reader first opens search. The dialog then stays mounted so
 // closing it returns focus to the button.
 type Search = 'idle' | 'open' | 'closed'
 
-export function PostPalette({ posts, locale }: SearchProps) {
+export function SearchPalette({ studies, posts, locale }: SearchProps) {
   const [search, setSearch] = useState<Search>('idle')
   const open = search === 'open'
   const hydrated = useHydrated()
@@ -48,7 +54,7 @@ export function PostPalette({ posts, locale }: SearchProps) {
         aria-keyshortcuts="Meta+K Control+K"
         className="border-line-strong bg-panel text-muted hover:text-fg inline-flex w-full cursor-pointer items-center justify-between gap-3 border px-3 py-2 text-xs disabled:opacity-50 min-[56.01rem]:w-auto"
       >
-        {ui.searchPosts}
+        {ui.search}
         <kbd
           aria-hidden="true"
           className="border-line border px-1 font-mono text-[0.65rem]"
@@ -69,7 +75,8 @@ export function PostPalette({ posts, locale }: SearchProps) {
             )
           }
         >
-          <PostDialog
+          <SearchDialog
+            studies={studies}
             posts={posts}
             locale={locale}
             open={open}

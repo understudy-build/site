@@ -1,12 +1,16 @@
 ---
-import PostFilter from '~/components/PostFilter.astro'
-import Studies from '~/components/Studies.astro'
+import Section from '~/components/Section.astro'
 import { PostCard } from '~/components/PostCard'
+import { StudyCard } from '~/components/StudyCard'
 import BaseLayout from '~/layouts/BaseLayout.astro'
 import { getAllPosts } from '~/lib/posts'
+import { UI_STRINGS } from '~/lib/site'
+import { getStudies } from '~/lib/studies'
 const posts = (await getAllPosts()).filter((post) => post.locale === 'en')
 const newest = [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0]
-const searchPosts = newest ? posts.filter((post) => post.id !== newest.id) : posts
+const writing = newest ? posts.filter((post) => post.id !== newest.id) : posts
+const studies = await getStudies()
+const ui = UI_STRINGS.en
 ---
 
 <BaseLayout pathname="/">
@@ -14,19 +18,27 @@ const searchPosts = newest ? posts.filter((post) => post.id !== newest.id) : pos
     <section class="grid border-b border-line min-[56.01rem]:grid-cols-2">
       <div class="border-b border-line bg-bg px-5 py-5 min-[56.01rem]:border-r min-[56.01rem]:border-b-0 min-[56.01rem]:px-6">
         <h1 class="sr-only">understudy.build</h1>
-        <p class="max-w-xl text-[1.0625rem] leading-[1.5] font-bold">
-          The services and utilities I build for myself, then run and keep using.
-        </p>
-        <p class="mt-3 max-w-xl text-[1.0625rem] leading-[1.7]">
-          Full stack engineer in Paris. I love making large codebases scale and teams ship
-          faster. I enjoy building products too, and write about what I learn doing both.
+        <p class="max-w-xl text-[clamp(1.75rem,3.6vw,3rem)] leading-[1.15] font-bold text-balance">
+          Thoughts, studies and stories about tech
         </p>
       </div>
       <div class="flex flex-col px-5 py-6 min-[56.01rem]:pr-6 min-[56.01rem]:pl-0">
         {newest && <PostCard post={newest} variant="featured" />}
       </div>
     </section>
-    <Studies />
-    <PostFilter posts={searchPosts} />
+    <Section id="studies" title={ui.studies}>
+      {studies.map((study) => (
+        <li class="flex min-w-0 flex-col">
+          <StudyCard study={study} />
+        </li>
+      ))}
+    </Section>
+    <Section id="writing" title={ui.writing}>
+      {writing.map((post) => (
+        <li class="flex min-w-0 flex-col">
+          <PostCard post={post} />
+        </li>
+      ))}
+    </Section>
   </main>
 </BaseLayout>

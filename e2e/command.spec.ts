@@ -4,11 +4,11 @@ for (const width of [1280, 390]) {
   test(`post command menu searches and navigates at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/blog/2022/the-tree')
-    const trigger = page.getByRole('button', { name: 'Search posts', exact: true })
+    const trigger = page.getByRole('button', { name: 'Search', exact: true })
     await expect(trigger).toBeEnabled()
     await page.keyboard.press('Meta+k')
-    const dialog = page.getByRole('dialog', { name: 'Search posts' })
-    const input = dialog.getByRole('combobox', { name: 'Search posts' })
+    const dialog = page.getByRole('dialog', { name: 'Search' })
+    const input = dialog.getByRole('combobox', { name: 'Search' })
     await expect(dialog).toBeVisible()
     await expect(input).toBeFocused()
     await page.keyboard.press('ArrowDown')
@@ -18,9 +18,15 @@ for (const width of [1280, 390]) {
       'true',
     )
     await input.fill('zzzzzzzzzz')
-    await expect(dialog.getByText('No posts found.')).toBeVisible()
+    await expect(dialog.getByText('Nothing found.')).toBeVisible()
     await input.fill('graphql')
     await expect(dialog.getByRole('option', { name: /GraphQL Typeguards/ })).toBeVisible()
+    await input.fill('state machine')
+    await expect(
+      dialog
+        .getByRole('group', { name: 'Studies' })
+        .getByRole('option', { name: /^mini-fsm/ }),
+    ).toBeVisible()
     await input.fill('the queue')
     await expect(dialog.getByRole('option', { name: /^The Queue / })).toHaveAttribute(
       'aria-selected',
@@ -48,31 +54,31 @@ test('search opens after its code finishes loading', async ({ page }) => {
     release = resolve
   })
   await page.route(
-    (url) => url.pathname.includes('/PostDialog.'),
+    (url) => url.pathname.includes('/SearchDialog.'),
     async (route) => {
       await pending
       await route.continue()
     },
   )
   await page.goto('/blog/2022/the-tree')
-  const trigger = page.getByRole('button', { name: 'Search posts', exact: true })
+  const trigger = page.getByRole('button', { name: 'Search', exact: true })
   await expect(trigger).toBeEnabled()
   await trigger.click()
   await expect(page.getByRole('dialog')).toBeHidden()
   release()
-  await expect(page.getByRole('combobox', { name: 'Search posts' })).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
 })
 
 test('readers can browse posts if search fails to load', async ({ page }) => {
   await page.route(
-    (url) => url.pathname.includes('/PostDialog.'),
+    (url) => url.pathname.includes('/SearchDialog.'),
     (route) => route.abort(),
   )
   await page.goto('/blog/2022/the-tree')
-  await page.getByRole('button', { name: 'Search posts', exact: true }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Search could not load.')
   await page.getByRole('link', { name: 'Browse all posts' }).click()
-  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Writing' })).toBeVisible()
 })
