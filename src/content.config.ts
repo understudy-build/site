@@ -1,6 +1,6 @@
 import { defineCollection } from 'astro:content'
 import { z } from 'astro/zod'
-import { glob } from 'astro/loaders'
+import { file, glob } from 'astro/loaders'
 import { CATEGORY_NAMES } from './lib/categories'
 
 const blog = defineCollection({
@@ -28,4 +28,13 @@ const examples = defineCollection({
   }),
 })
 
-export const collections = { blog, examples }
+// The services, tools and experiments the home page lists under Studies.
+const studies = defineCollection({
+  loader: file('./src/content/studies.yaml'),
+  schema: z.object({
+    pitch: z.string().trim().min(1),
+    link: z.url(),
+  }),
+})
+
+export const collections = { blog, examples, studies }

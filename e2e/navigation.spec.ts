@@ -16,7 +16,7 @@ test('cards prefetch and support back and forward navigation', async ({ page }) 
   await expect(page).toHaveTitle('The Tree | understudy.build')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
-    'https://blog.understudy.build/blog/2022/the-tree',
+    'https://understudy.build/blog/2022/the-tree',
   )
   await expect(page.locator('html')).toHaveClass(/dark/)
 

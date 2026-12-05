@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "blog",
+  "name": "site",
   "account_id": "566551af49e891f028fb8af08371e205",
   "compatibility_date": "2026-11-11",
   "assets": {
@@ -10,7 +10,7 @@
     // Serve the page at the link without a trailing-slash redirect.
     "html_handling": "drop-trailing-slash",
   },
-  "routes": [{ "pattern": "blog.understudy.build", "custom_domain": true }],
+  "routes": [{ "pattern": "understudy.build", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
 }

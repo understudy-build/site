@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Personal engineering blog: a static Astro site with MDX posts and React islands for the interactive demos, deployed on Fly. The README covers the stack, post layout, and commands.
+The understudy.build site: a static Astro site with the studies, MDX posts and React islands for the interactive demos, deployed on Cloudflare Workers. The README covers the stack, post layout, and commands.
 
 ## Commands
 
