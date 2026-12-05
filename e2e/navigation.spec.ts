@@ -13,7 +13,7 @@ test('cards prefetch and support back and forward navigation', async ({ page }) 
   expect((await prefetched).ok()).toBe(true)
   await page.getByRole('link', { name: 'The Tree', exact: true }).click()
   await expect(page).toHaveURL(/\/blog\/2022\/the-tree$/)
-  await expect(page).toHaveTitle('The Tree | Nicolas Toulemont')
+  await expect(page).toHaveTitle('The Tree | understudy.build')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://blog.understudy.build/blog/2022/the-tree',
@@ -24,7 +24,7 @@ test('cards prefetch and support back and forward navigation', async ({ page }) 
   await expect(page.getByRole('link', { name: 'Get method', exact: true })).toHaveClass(
     /is-active/,
   )
-  await page.getByRole('link', { name: 'Nicolas Toulemont', exact: true }).click()
+  await page.getByRole('link', { name: 'understudy.build home', exact: true }).click()
   await page.getByRole('searchbox').fill('graphql')
   await expect(
     page.getByRole('link', { name: 'GraphQL Typeguards', exact: true }),

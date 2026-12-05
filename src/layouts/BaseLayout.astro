@@ -26,7 +26,7 @@ interface Props {
 
 const {
   description = SITE_DESCRIPTION,
-  image,
+  image = '/social-card.png',
   locale = 'en',
   ogType = 'website',
   pathname = Astro.url.pathname,
@@ -37,12 +37,8 @@ const {
 } = Astro.props
 
 const canonical = getAbsoluteUrl(pathname)
-const pageTitle = title ? `${title} | Nicolas Toulemont` : SITE_TITLE
-const imageUrl = image
-  ? image.startsWith('http')
-    ? image
-    : getAbsoluteUrl(image)
-  : undefined
+const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
+const imageUrl = image.startsWith('http') ? image : getAbsoluteUrl(image)
 const themeBootScript = `
   (() => {
     const storageKey = 'theme'
@@ -88,8 +84,8 @@ const themeBootScript = `
     <meta name="twitter:description" content={description} />
     <meta name="twitter:creator" content="@n_toulemont" />
     <meta name="twitter:site" content="@n_toulemont" />
-    {imageUrl ? <meta property="og:image" content={imageUrl} /> : null}
-    {imageUrl ? <meta name="twitter:image" content={imageUrl} /> : null}
+    <meta property="og:image" content={imageUrl} />
+    <meta name="twitter:image" content={imageUrl} />
     {publishedAt ? (
       <meta property="article:published_time" content={publishedAt} />
     ) : null}

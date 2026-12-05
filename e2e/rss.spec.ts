@@ -23,7 +23,7 @@ test('readers can discover a feed of published articles', async ({ page, request
     },
     await response.text(),
   )
-  expect(feed.title).toBe('Nicolas Toulemont engineering blog')
+  expect(feed.title).toBe('understudy.build')
   expect(feed.posts).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
