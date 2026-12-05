@@ -23,8 +23,9 @@ const VARIANTS = {
   featured: {
     Heading: 'h2',
     card: 'flex flex-1 flex-col',
-    body: 'grid flex-1 items-center px-6 py-8',
-    heading: 'text-2xl leading-[1.2]',
+    // The body carries the heading's font size so `ch` in its columns measures title characters.
+    body: 'grid flex-1 content-center items-center gap-x-6 gap-y-3 px-6 py-8 text-2xl',
+    heading: 'leading-[1.2]',
     description: 'text-xs leading-[1.6]',
     Meta: StackedMeta,
   },
@@ -60,12 +61,15 @@ export function PostCard({ post, variant = 'large' }: PostCardProps) {
         ))}
       </div>
       <div
-        className={clsx(
-          'min-w-0',
-          featured &&
-            (post.title.length > 40 ? 'grid-cols-1 gap-3' : 'grid-cols-2 gap-6'),
-          styles.body,
-        )}
+        className={clsx('min-w-0', styles.body)}
+        // The description sits beside the title only when the title fits its column on one line.
+        style={
+          featured
+            ? {
+                gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${post.title.length}ch), 1fr))`,
+              }
+            : undefined
+        }
       >
         <Heading className={clsx('font-bold tracking-[-0.01em]', styles.heading)}>
           {post.title}
