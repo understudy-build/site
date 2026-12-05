@@ -1,0 +1,41 @@
+---
+title: 'velocity = f(trust)'
+description: 'How fast a software engineering team can ship is now a function of how much trust they have in their systems.'
+publishedAt: '2026-12-05'
+categories:
+  - 'Scaling Teams'
+  - 'Guardrails'
+locale: 'en'
+---
+
+```txt
+velocity = f(write)    until Nov 2025
+velocity = f(verify)   since Opus 4.5, Nov 2025
+velocity = f(trust)    since Opus 5.5, Sep 2026
+velocity = f(intent)   next?
+```
+
+Around one year ago, Anthropic released Opus 4.5 and software engineering changed forever. We used to write code. Our job became verifying it. Then, ten months later, Anthropic released Opus 5.5 and it changed again: we don't really verify the code manually anymore. Agents do it and, with some investment in good foundations as well as agentic & programmatic tooling, they can mostly do it better than us.
+
+## velocity = f(verify)
+
+Opus 4.5's capabilities moved the bottleneck from writing code to verifying it. At the time, agents still required a lot of hand-holding to write decent enough code, but they steadily improved during the first half of 2026. Still, merging code without reading it wasn't on the cards.
+
+## velocity = f(trust)
+
+Since Opus 5.5, however, a case can definitely be made that codebases with strong enough agentic and programmatic verification raise the floor enough that a significant portion of the code can be merged without reading it.
+
+Now, the question isn't "How much should I verify the code for this feature?" It's "Do I trust the combination of Opus 5.5 and my verification systems for a given task enough to not even need to read the code?"
+
+With sufficient (and continuously refined) investment in verification systems, I fairly often find myself raising the bar for which tasks can skip code review.
+
+This doesn't mean reading code or caring about its quality is no longer needed. I think it is, maybe more than ever, since it's also easier than ever to build great systems with AI models. But during regular feature work, reading every line matters less and less. Instead, we can run much larger refactorings and improve the code in more ambitious ways: for example, fixing all the implicit (and likely buggy) state machines in an app.
+
+## velocity = f(intent), maybe?
+
+```txt
+velocity = f(intent)
+intent = judgment × clarity
+```
+
+I don't know if or when we will get there. I'm pretty certain that this is more of a spectrum than a binary state. I suspect that AI models won't be spared the tension between the short-term goals of new feature work and the longer-term goal of maintaining coherence over large systems. However, I'm sure they will reach a point where they get a lot better at this than they are right now, and based on the past year's pace, it will likely come sooner than expected.
