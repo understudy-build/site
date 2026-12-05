@@ -24,16 +24,18 @@
   --line: #d4cec3;
   --line-strong: #a39b8d;
 
-  --accent: #1e3fa8;
+  /* The logo purple (#7c5cff), darkened in light mode and lightened in dark
+     mode so links reach 4.5:1 on the page background. */
+  --accent: #7053e6;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(30, 63, 168, 0.12);
+  --accent-soft: rgba(112, 83, 230, 0.12);
 
   --code-bg: #1e1e1e;
   --code-line: #2a2a2e;
   --code-fg: #e8e8ea;
   /* Code blocks stay dark in both themes, so their line marks do too. */
-  --code-highlight: rgba(91, 123, 224, 0.2);
-  --code-highlight-edge: #5b7be0;
+  --code-highlight: rgba(137, 108, 255, 0.2);
+  --code-highlight-edge: #896cff;
   --code-add: rgba(74, 222, 128, 0.14);
   --code-add-edge: #4ade80;
   --code-remove: rgba(251, 113, 133, 0.14);
@@ -77,9 +79,9 @@
   --line: #333333;
   --line-strong: #4b4b4b;
 
-  --accent: #5b7be0;
-  --accent-ink: #0b1230;
-  --accent-soft: rgba(91, 123, 224, 0.18);
+  --accent: #896cff;
+  --accent-ink: #120a33;
+  --accent-soft: rgba(137, 108, 255, 0.18);
 
   --figure-bg: #eeeae2;
 

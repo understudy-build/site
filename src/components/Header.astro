@@ -1,17 +1,19 @@
 ---
+import Logo from './Logo.astro'
 import ThemeToggle from './ThemeToggle.astro'
 import { SOCIAL_LINKS } from '~/lib/site'
 ---
 
-<header class="sticky top-0 z-40 grid h-[3.25rem] grid-cols-[auto_1fr_auto] items-stretch border-b border-line bg-bg min-[56.01rem]:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+<header class="sticky top-0 z-40 grid h-[3.25rem] grid-cols-[auto_1fr_auto] items-stretch border-b border-line bg-bg">
   <a
     href="/"
-    class="flex items-center whitespace-nowrap border-r border-line px-4 text-[0.7rem] font-bold tracking-[0.04em] uppercase min-[40.01rem]:text-[0.8125rem] min-[56.01rem]:px-6"
+    class="flex items-center border-r border-line px-4 min-[56.01rem]:px-6 [&_svg]:h-6 [&_svg]:w-auto min-[40.01rem]:[&_svg]:h-8"
+    aria-label="understudy.build home"
   >
-    Nicolas Toulemont
+    <Logo />
   </a>
   <nav
-    class="flex items-center justify-end gap-1 px-2 min-[56.01rem]:col-span-3 min-[56.01rem]:pr-3"
+    class="flex items-center justify-end gap-1 px-2 min-[56.01rem]:pr-3"
     aria-label="Site"
   >
     <a

@@ -4,7 +4,7 @@ export const SITE_DESCRIPTION =
   'Web development content about React, TypeScript, GraphQL, Node, and software architecture.'
 
 export const SOCIAL_LINKS = {
-  github: 'https://github.com/nicolastoulemont',
+  github: 'https://github.com/understudy-build/blog',
   twitter: 'https://twitter.com/n_toulemont',
 } as const
 
