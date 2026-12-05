@@ -7,3 +7,7 @@
   description: 'Small map primitives for generative UI: a JSON spec of countries and values, checked and drawn as SVG from pre-projected sheets.'
   categories: [OSS, Data Visualization]
   url: https://github.com/understudy-build/minimal-map-charts
+- id: fx
+  description: A typed effect system for TypeScript, inspired by Effect.ts, with two-way schemas, services, layers and typed HTTP contracts.
+  categories: [OSS, Architecture]
+  url: https://github.com/understudy-build/fx
