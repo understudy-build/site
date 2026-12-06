@@ -4,6 +4,7 @@ export const CATEGORY_NAMES = [
   'Career',
   'Data Structures',
   'Data Visualization',
+  'Failed startup story',
   'GraphQL',
   'Guardrails',
   'OSS',
@@ -28,4 +29,5 @@ export const CATEGORY_SLUGS = {
   Performance: 'performance',
   'Product Engineering': 'product-engineering',
   'Scaling Teams': 'scaling-teams',
+  'Failed startup story': 'startup',
 } as const satisfies Record<CategoryName, string>

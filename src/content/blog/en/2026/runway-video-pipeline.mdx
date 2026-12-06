@@ -1,0 +1,248 @@
+---
+title: 'Turning landscape runway videos into portrait clips with YOLO and a smoothed camera'
+description: 'A virtual camera operator in TypeScript: detect the model in every frame, smooth the path with a Gaussian kernel, crop to 9:16, and put a person in the loop for what the detector misses.'
+publishedAt: '2026-12-06'
+categories:
+  - 'Product Engineering'
+  - 'Failed startup story'
+locale: 'en'
+draft: false
+---
+
+import { Callout, RunwayCameraDemo, RunwayShowCutDemo } from '~/components'
+
+<Callout variant="warning" label="Built in 2024">
+  I built the video pipeline in about three and a half weeks between October 9 and
+  November 2, 2024 (after an earlier timestamp-clustering attempt in August and
+  September), while new to both fashion and machine learning. Coding models were not
+  strong enough then to assemble a pipeline like this, so figuring out each piece in
+  TypeScript was most of the draw. Newer models and tooling would make this simpler today;
+  treat this as a walkthrough of how the pieces fit together.
+</Callout>
+
+Runway shows are filmed in landscape. A model walking a runway is a vertical subject, and
+the fashion professionals I was building for browse looks on their phones. In the final
+months of clothesgeek, my runway search and analytics side project, I wanted to turn full
+runway videos into indexed frames and vertical 9:16 clips per look, both for visual search
+and for market data analysis.
+
+Using publicly available YouTube shows also solved a rights problem. Runway photographs
+usually pass through agencies and photographers whose licensing is hard to track. Pulling
+shows directly from brand YouTube channels meant I could index the walks myself and credit
+the brands at the source.
+
+Cutting a 9:16 slice out of a 16:9 frame breaks in two obvious ways. Crop the center and
+you lose the model as soon as they drift off-center. Center every frame on whatever
+bounding box a detector outputs and the footage shakes, because per-frame boxes jump a
+few pixels even when the model walks in a straight line. What worked was a virtual camera
+in TypeScript: detect the model with YOLOv10, smooth the horizontal path with a 30-line
+Gaussian pass, crop each frame along that path, and put a fast back-office editor in
+front of the frames the detector gets wrong.
+
+## From full show to individual looks
+
+YouTube splits video and audio on 1080p streams. To ingest a full show, `@distube/ytdl-core`
+downloads `highestvideo` (`videoonly`) and `highestaudio` (`audioonly`) in parallel,
+`fluent-ffmpeg` merges them, and the resulting MP4 streams to AWS S3 (`eu-west-3`) with
+`-movflags isml+frag_keyframe+faststart`.
+
+The hard part comes next: splitting a fifteen-minute show into individual looks. In
+August and September 2024, I tried automating that step. A script sampled each video at
+one frame per second (`FrameIteratorMode.OneFramePerSecond`), embedded every frame with
+FashionCLIP (`FClipImgEmbeddings`), and dropped consecutive frames whose cosine
+similarity stayed above `0.9`. A second script clustered the remaining frames with
+k-means (`k = 10`), compared each cluster against 26 hand-picked wide-shot references,
+and relaxed its thresholds recursively until between 15% and 60% of the show's timestamps
+survived.
+
+That approach hit a structural snag on real broadcasts. When one model exits and the next
+model enters under the same fixed runway camera, the background dominates the embedding
+and frame-to-frame similarity stays high. When the show's editor cuts mid-look to a
+two-second shoe close-up or the audience, similarity drops sharply and splits one look
+into fragments.
+
+<RunwayShowCutDemo client:visible />
+
+In October 2024, I replaced automatic segmentation with manual `startTime` and `endTime`
+inputs per look in the back office. Once a look's timestamps are saved, `ffmpeg` cuts the
+landscape segment with stream copy (`-c:v copy -c:a copy`), and the rest of the pipeline
+runs automatically per look until manual box review.
+
+```mermaid
+flowchart TD
+    accTitle: Six-stage runway video pipeline with back-office review
+    accDescr: A YouTube show is downloaded as separate video and audio streams and merged to S3. Manual timestamps cut one landscape clip per look. ffmpeg extracts JPEG frames, YOLOv10 detects people, and a gap-fill pass interpolates brief misses. A human edits boxes or deletes bad frames in the back office. The boxes become a Gaussian-smoothed camera path, sharp crops each frame to 9:16, and ffmpeg rebuilds the portrait MP4 with trimmed audio.
+    download["Download YouTube video + audio"] --> cut["Cut look clip (manual start/end)"]
+    cut --> extract["Extract JPEG frames (image2pipe)"]
+    extract --> detect["YOLOv10 person detection"]
+    detect --> gap["10-frame neighbor gap-fill"]
+    gap --> store[("Turso DB + S3 frames")]
+    detect -.->|0 people / wrong pick| review["Back-office edit boxes / delete frames"]
+    review <--> store
+    store --> smooth["Gaussian-smoothed camera path"]
+    smooth --> crop["Crop frames to 9:16 (sharp)"]
+    crop --> rebuild["Rebuild MP4 + merge trimmed audio"]
+```
+
+Every intermediate artifact goes into Turso and S3, with each frame tagged as `16:9` or
+`9:16`. Persisting every stage made it easy to inspect a broken look and rerun only the
+portrait crop after a box fix.
+
+## Streaming frames and finding the model
+
+Rather than writing every landscape frame to disk first, `ffmpeg` emits raw MJPEG frames
+over `image2pipe`. Every JPEG begins with the three-byte start-of-image marker
+`FF D8 FF`, so a Node `Transform` stream (`ExtractFrames`) scans incoming chunks for that
+marker and pushes one complete buffer per frame into a `PQueue({ concurrency: 3 })`.
+
+Each frame buffer is posted to the looks engine's Fastify `detection/yoloV10` route,
+which runs the quantized `onnx-community/yolov10m` model in Node through
+`@xenova/transformers`. The request filters to class `0` (`person`) with a `0.6`
+confidence threshold and stores `predictions[0]` as the frame's `frameObject`.
+
+Because a detector drops the model on occasional frames (motion blur, lighting flicker,
+or a partial turn), `generateLandscapeFrames.server.ts` runs an automatic gap-fill pass
+once the frame queue drains. For every frame with zero stored boxes, it scans up to 10
+frames backward and 10 frames forward for the closest detected neighbors. When both
+neighbors exist and their coordinates stay within 10% of each other
+(`areFrameObjectsClose`), it inserts their averaged bounding box automatically.
+
+## The virtual camera
+
+The virtual camera has one degree of freedom: where the crop starts on the horizontal
+axis. Keeping the full frame height and taking a 9:16 slice turns a `1920x1080` landscape
+frame into a `608x1080` portrait frame (or `203x360` at 360p).
+
+For each frame, the target horizontal center is the midpoint of the detected box, clamped
+inward so half the portrait width still fits inside the source image on both sides. Feeding
+those bounded centers through a Gaussian kernel turns per-frame jitter into a smooth pan:
+
+```ts title="camera.ts"
+export function getBBoxCenterX(xMin: number, xMax: number): number {
+  const width = xMax - xMin
+  return xMin + width / 2
+}
+
+export function gaussianKernel(size: number, sigma = 1.0): number[] {
+  const length = Math.max(1, Math.floor(size))
+  const kernel: number[] = []
+  const mean = (length - 1) / 2
+  let sum = 0
+  for (let i = 0; i < length; i++) {
+    kernel[i] = Math.exp(-0.5 * Math.pow((i - mean) / sigma, 2))
+    sum += kernel[i]
+  }
+  return kernel.map((x) => x / sum)
+}
+
+export function gaussianSmoothing(
+  data: number[],
+  kernelSize = Math.max(1, Math.floor(data.length / 5)),
+  sigma = 1.5,
+): number[] {
+  if (data.length === 0) return []
+  if (sigma <= 0.05) return [...data]
+
+  const kernel = gaussianKernel(kernelSize, sigma)
+  const half = Math.floor(kernel.length / 2)
+  const smoothed: number[] = []
+
+  for (let i = 0; i < data.length; i++) {
+    let value = 0
+    let weightSum = 0
+    for (let j = 0; j < kernel.length; j++) {
+      const k = i + j - half
+      if (k >= 0 && k < data.length) {
+        value += data[k] * kernel[j]
+        weightSum += kernel[j]
+      }
+    }
+    smoothed.push(value / weightSum)
+  }
+
+  return smoothed
+}
+```
+
+Near the start and end of a clip, half the kernel hangs past the array bounds. Dividing by
+`weightSum` (only the weights that landed on valid frames) keeps the endpoints unbiased
+instead of pulling the camera toward zero.
+
+I landed on `sigma = 1.5` by trial and error. At that value, the nine frames closest to
+the current one carry 99.8% of the weight (about 0.36 seconds at 25 fps), which irons out
+bounding-box jitter without lagging behind a model sweeping across the frame. Each
+smoothed center then maps to a horizontal crop offset for `sharp`:
+
+```ts title="generatePortraitFrames.server.ts"
+const cameraPath = gaussianSmoothing(frames.map(({ centerX }) => centerX))
+
+const crops = frames.map((frame, idx) => ({
+  ...frame,
+  cropLeft: getCropLeft(cameraPath[idx], frame.targetDimensions.width),
+}))
+```
+
+Try switching modes and dragging `sigma` below on 56 real frames from Ami Paris
+Fall-Winter 2026 to watch the crop window track the model's sweep to the right.
+
+<RunwayCameraDemo client:visible />
+
+## A person in the loop
+
+Smoothing handles small horizontal jitter; bad detections still leak through. On real
+runway shows, four problems came up repeatedly:
+
+- B-roll shots with no model in frame (stage decor, audience reactions, shoe close-ups).
+- Abrupt camera angle cuts mid-walk.
+- Handheld camera shake.
+- Crowded frames with multiple people, either front-row guests or a second model entering
+  the runway at the same time.
+
+You can see that fourth failure live in the demo above: turn off the back-office fix and
+jump to frame 52. A seated guest on the left edges out the model in YOLOv10's confidence
+score (`0.930` vs. `0.905` on frame 52, and `0.934` vs. `0.926` on frame 54). Because the
+pipeline blindly saves `predictions[0]`, the camera whips left to the audience, and even
+the smoothed path gets yanked off the model.
+
+Instead of chasing a tracker that never slips, I built a small back-office review screen
+around `ImageWithBoundingBox`. It supports creating, editing, copying, and deleting boxes
+on any frame, as well as deleting landscape frames outright. Deleting B-roll or jarring
+cut frames created small discontinuities that Gaussian smoothing partially absorbed.
+
+The pipeline also kept a strict invariant: `generatePortraitFrames.server.ts` reads
+`frame.objects[0]` with no fallback, so any frame left without a box halts portrait
+generation until a person copies or draws one. Rebuilding the final clip
+(`createPortraitVideo.server.ts`) downloads the portrait JPEGs to a temp folder, encodes
+them with `libx264`, extracts audio from the look's landscape clip, trims the audio using
+`firstFrame.position / FPS`, and merges the two. In practice I mostly trimmed clips at
+the end, and runway music rarely exposed minor sync offsets.
+
+## Costs, limits, and what I kept
+
+I ran the pipeline locally on my laptop. When detections came back clean, processing one
+look took a few seconds; when a crowded walk or B-roll cut needed manual labeling and
+frame cleanup, it stretched to a few minutes.
+
+Three shortcuts stayed in the MVP:
+
+- Every frame is uploaded to S3 twice as a JPEG (landscape and portrait) and downloaded
+  back through the CDN before re-encoding. A 20-second look at 25 fps means 500 frames
+  and 1,000 images in object storage, easy to inspect and expensive to scale; feeding
+  per-frame crop coordinates straight into `ffmpeg` would cut both round trips.
+- `createPortraitVideo.server.ts` hardcodes `outputFPS: 25` with a `TODO` to read the
+  source clip's frame rate dynamically.
+- Storing only `predictions[0]` assumes one subject owns the frame, and breaks down when
+  two models share the runway or a front-row guest scores higher. Even a nearest-neighbor
+  continuity check (picking the box closest to the previous frame's center) would
+  eliminate jumps like frames 52 and 54 before a person ever opens the back office.
+
+This was the first machine learning pipeline I built end-to-end. The object detector and
+embedding models got most of my attention going in, yet the piece that made the output
+feel right was thirty lines of Gaussian smoothing paired with a quick UI to fix the
+frames the model missed.
+
+The pipeline reached a working MVP on November 2, 2024 (`"landscape to portrait video
+processing mvp done"`), and a week later, on November 9, I stopped working on
+clothesgeek. Building custom pipelines before validating demand is a great way to level
+up as an engineer and a rough way to run a solo startup. If I ever start another one,
+demand validation comes first.

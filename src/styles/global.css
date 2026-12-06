@@ -56,6 +56,7 @@
   --cat-performance: #a21caf;
   --cat-product-engineering: #0f766e;
   --cat-scaling-teams: #a16207;
+  --cat-startup: #78716c;
 
   /* Chart series, in the order a chart assigns them. Validated for colorblind
      separation and contrast against --panel. */
@@ -98,6 +99,7 @@
   --cat-performance: #e879f9;
   --cat-product-engineering: #2dd4bf;
   --cat-scaling-teams: #facc15;
+  --cat-startup: #a8a29e;
 
   /* The light blue and violet sit too dark on the dark panel; the rest carry over. */
   --chart-1: #5b7be0;
@@ -219,6 +221,9 @@
 }
 [data-cat='scaling-teams'] {
   --cat: var(--cat-scaling-teams);
+}
+[data-cat='startup'] {
+  --cat: var(--cat-startup);
 }
 /* ---------- prose ---------- */
 
