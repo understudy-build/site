@@ -11,8 +11,8 @@ draft: false
 
 I work at a SaaS company that is more than ten years old. The product's UI had kept
 its original structure while we added features around it. It had become crowded. Each
-new feature needed a place on the screen and somehow feel obvious, and both were
-getting harder to find.
+new feature needed room on the screen and a clear home, and both were getting harder
+to find.
 
 Some parts of the product were easy to understand at a glance. Others reflected years
 of adjustments to the way our power users worked. A small option or an interaction
@@ -24,23 +24,23 @@ landed in May: ten months and seven milestones, including a navigation revamp an
 team had started. The same core team stayed throughout. Engineers and designers from
 other teams joined for the milestones where they knew that part of the product well.
 
-When we started, we only had a rough idea of the direction. We also knew that we would find surprises along the way, scope and deadlines would change and we would need to adjust.
+When we started, we only had a rough idea of the direction. We also knew we would hit surprises, and that scope and deadlines would shift.
 
 ## Requirements
 
-It quickly became clear that we wouldn't be able to ship 2.0 all at once. We needed a way to let 1.0 and 2.0 coexist, we needed to be able to:
+It quickly became clear that we wouldn't be able to ship 2.0 all at once. To let 1.0 and 2.0 coexist, we needed to:
 
 - Build 2.0 next to 1.0 without touching users outside the rollout.
 - Merge small, reviewed changes without waiting for a whole milestone to finish.
 - Let several engineers work on one milestone, and several milestones move at once.
 - Open each milestone to its own audience, from one engineer up to beta testers,
   without exposing unfinished work from another.
-- Each milestone needed to be shippable on its own, without waiting for the rest of 2.0 to finish: it needed to make sense within the 1.0 interface while still being part of 2.0.
-- Being able to roll back one milestone without switching off the rest if needed.
+- Ship each milestone on its own without waiting for the rest of 2.0, so it made sense inside 1.0 while belonging to 2.0.
+- Roll back one milestone without switching off the rest.
 - Let beta users go back to 1.0 at any time and return later.
 - Ship the finished milestones to everyone through one flag.
 
-To achieve this, we needed a flexible feature flag strategy at two levels: one for the 2.0 itself, and one for each milestone.
+To achieve this, we needed a flexible feature flag strategy at two levels: one for 2.0 itself, and one for each milestone.
 
 ## One baseline flag, one flag per milestone
 
@@ -117,7 +117,7 @@ rollout process.
 
 ### How the milestones progressed
 
-Every milestone followed the same lifecycle but they all progressed at their own pace.
+Every milestone followed the same lifecycle, each at its own pace.
 
 For MS2, an engineer and a designer joined to work on a third-party integration they
 knew well. For MS4, an engineer who had just joined the team led it while we worked on
@@ -139,51 +139,49 @@ its own flag so MS4 could reach alpha and beta without waiting for the rest.
 ```mermaid
 flowchart TD
     accTitle: From the first milestone to general availability
-    accDescr: Project stages run from top to bottom, with work continuing across stages. MS1 starts, including early work later separated into MS1.5. MS1.5 is deferred to prioritize MS3. MS2 starts during MS1 team QA. MS1 reaching beta leads to MS3 and MS4 starting in parallel. MS4.5 is split from MS4 and starts when MS2 reaches beta and MS4 enters team QA. In early April, MS3 and MS4 enter beta and MS1.5 resumes. In mid-April, MS4.5 enters beta. A separate navigation revamp joins the project through a compound flag in January, with implementation in February, alpha preparation in late March and beta in early April. MS1, MS2, MS3, MS4, MS4.5 and the navigation milestone join general availability in May. MS1.5 ships in mid-May. The April dates are from memory.
-    start["Start MS1"]
-    second["Start MS2<br/>Third-party integration"]
-    parallel["Start two milestones in parallel<br/>MS3 and MS4"]
-    qa["MS2 reaches beta<br/>MS4 enters team QA"]
-    beta["Early April<br/>MS3 and MS4 enter beta"]
+    accDescr: Seven milestones progress independently from top to bottom. MS1 starts, enters team QA, enters beta, and joins May general availability. Early work from MS1 splits into MS1.5, pauses to prioritize MS3 while staying gated, resumes once MS3 enters beta, and ships in mid-May separately from May general availability. MS2, a third-party integration, starts during MS1 team QA, enters beta, and joins May general availability. Once MS1 enters beta, MS3 and MS4 start in parallel. MS3 enters beta in early April, freeing capacity to resume MS1.5, and joins May general availability. MS4 enters team QA, enters beta in early April, and joins May general availability. During MS4 team QA, MS4.5 splits out with separate scope and its own flag, is built separately, enters beta in mid-April, and joins May general availability. A separate navigation revamp joins 2.0 with a compound flag in January, implementation in February, alpha preparation in late March, beta in early April, and May general availability.
 
-    start -->|MS1 enters team QA| second
-    second -->|MS1 reaches beta| parallel
-    parallel --> qa
-    qa --> beta
+    ms1Start["Start MS1"]
+    ms1Qa["MS1 enters team QA"]
+    ms1Beta["MS1 enters beta"]
+    ms1Start --> ms1Qa --> ms1Beta ------> ga
 
-    initial["MS1.5<br/>Initial work"]
-    paused["MS1.5 paused<br/>Prioritize MS3; work stays gated"]
-    resumed["Resume MS1.5"]
-    remaining["Mid-May<br/>MS1.5 completed and shipped"]
-    start -.->|Originally part of MS1| initial
-    initial --> paused
-    paused -----> resumed
-    beta -.->|MS3 beta frees capacity| resumed
-    resumed --> remaining
+    ms15Initial["MS1.5<br/>Initial work"]
+    ms15Paused["MS1.5 paused<br/>Prioritize MS3; work stays gated"]
+    ms15Resumed["Resume MS1.5"]
+    ms15Ship["Mid-May<br/>MS1.5 ships"]
+    ms1Start -.->|Originally part of MS1| ms15Initial
+    ms15Initial --> ms15Paused -----> ms15Resumed ---> ms15Ship
 
-    split["Split MS4.5 from MS4<br/>Separate scope, separate flag"]
-    separate["Build MS4.5 separately"]
-    qa -.->|Let MS4 reach beta sooner| split
-    split --> separate
+    ms2Start["Start MS2<br/>Third-party integration"]
+    ms2Beta["MS2 enters beta"]
+    ms1Qa -.-> ms2Start
+    ms2Start --> ms2Beta -----> ga
 
-    beta --> ms1["MS1"]
-    beta --> ms2["MS2"]
-    beta --> ms3["MS3"]
-    beta --> ms4["MS4"]
-    separate --> ms45["Mid-April<br/>MS4.5 enters beta"]
-    ms1 --> ga
-    ms2 --> ga
-    ms3 --> ga
-    ms4 --> ga
-    ms45 --> ga
+    ms3Start["Start MS3"]
+    ms3Beta["Early April<br/>MS3 enters beta"]
+    ms1Beta -.-> ms3Start
+    ms3Start ----> ms3Beta ---> ga
+    ms3Beta -.->|MS3 beta frees capacity| ms15Resumed
+
+    ms4Start["Start MS4"]
+    ms4Qa["MS4 enters team QA"]
+    ms4Beta["Early April<br/>MS4 enters beta"]
+    ms1Beta -.-> ms4Start
+    ms4Start --> ms4Qa ---> ms4Beta ---> ga
+
+    ms45Split["Split MS4.5 from MS4<br/>Separate scope, separate flag"]
+    ms45Build["Build MS4.5 separately"]
+    ms45Beta["Mid-April<br/>MS4.5 enters beta"]
+    ms4Qa -.->|Let MS4 reach beta sooner| ms45Split
+    ms45Split --> ms45Build --> ms45Beta --> ga
+
     navigation["Navigation revamp<br/>Separate project joins 2.0"]
     navigationFlag["January: compound flag<br/>February: implementation"]
     navigationAlpha["Late March<br/>Alpha preparation"]
     navigationBeta["Early April<br/>Navigation enters beta"]
-    navigation --> navigationFlag
-    navigationFlag --> navigationAlpha
-    navigationAlpha --> navigationBeta
-    navigationBeta --> ga
+    navigation --> navigationFlag --> navigationAlpha --> navigationBeta ---> ga
+
     ga["May: general availability"]
 ```
 
