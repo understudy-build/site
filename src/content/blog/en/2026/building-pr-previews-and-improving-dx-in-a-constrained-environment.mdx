@@ -9,7 +9,7 @@ locale: 'en'
 
 import { BarChart, LineChart } from '~/components/charts'
 
-Today, anyone at work can verify their agents' output in one click and run the app locally with one command. Building the tools was only part of it, the other part was getting the distribution and UX right so that anyone would feel empowered to contribute themselves.
+Today, anyone at work can verify their agents' output in one click and run the app locally with one command. Building the tools was only half the work. The other half was distribution and UX, so anyone could ship a change without asking an engineer for help.
 
 For years, reviewing a frontend pull request at work meant pulling the branch and
 running it yourself.
@@ -46,32 +46,23 @@ had two options:
    port.
 
 The initial onboarding usually took about two hours for engineers. Non-technical
-contributors basically needed an engineer to stop working and spend anywhere from
-minutes to hours to set their machine up for them. We weren't happy about it, but
-other things always got prioritized instead. We also thought we would do it once we
-had resolved the legacy architectural reasons leading our backend to serve the
-frontend bundle.
+contributors needed an engineer to drop their work and spend up to a couple of hours
+setting up their machine. We weren't happy about it, but other things always got
+prioritized instead. We also thought we would do it once we had resolved the legacy
+architectural reasons leading our backend to serve the frontend bundle.
 
 Then agentic coding tools arrived and the incentives changed. Engineers started
-running several agents in parallel, and designers, product managers, customer success
-managers and even execs started opening PRs of their own, often via our internal
-coding agent without even running the app themselves. More PRs meant more branches to
-pull and run, and more people who needed a working local setup before they could check
-anything.
+running several agents in parallel, and our internal cloud agent let designers,
+product managers, customer success managers, and execs open PRs of their own. Like the
+rest of the industry, we hit a code review bottleneck: we had invested in writing code
+faster, not reviewing it faster, and prioritizing reviews brought only marginal
+improvements.
 
-Pretty quickly, like the rest of the industry, we realized that code review had become
-the bottleneck. We had invested a lot in writing code faster but couldn't review it
-fast enough. For a while we just tried to prioritize code reviews more, with only
-marginal improvements.
-
-It wasn't enough, and it was going to get worse, since we had launched an internal
-cloud agent that enabled even more contributions, in particular from non-engineers.
-Sadly, without PR previews, they couldn't even validate that the coding agent actually
-implemented things the way they wanted unless they had set up their machine,
-learned what Git was and what pulling a branch meant. Some didn't and just asked an
-engineer for review anyway. It sometimes meant engineers had to do a deep, adversarial
-product review of the change they were asked to code review because they knew
-basically nobody apart from them had even seen the results of the PR code in the app.
+More PRs meant more branches to pull and run. Without PR previews, non-engineers
+couldn't check whether the agent built what they wanted unless they set up their
+machine, learned Git, and pulled the branch. Some didn't, and asked an engineer for
+review anyway. Engineers ended up doing adversarial product reviews on top of code
+review, because nobody else had seen the change running.
 
 Our internal coding agent went from 6 merged PRs a week in late August to 59 in early
 October.
@@ -148,7 +139,7 @@ stateDiagram-v2
 ```
 
 The order matters because a rule only redirects requests made after it exists. If the
-tab started loading the app first, the production bundle would be the one loaded in.
+tab started loading the app first, the production bundle would load instead.
 
 The rule itself is a tab-scoped `declarativeNetRequest` session rule, enabling users
 to have multiple PR review tabs in parallel without overhead. It only does one thing:
@@ -175,28 +166,11 @@ Users don't have to do anything: the redirect is as invisible to them as it is t
 app code, since it happens at the network level. For a reviewer, a preview is one
 click on the "Ready" link in the PR comment, nothing else.
 
-```mermaid
-sequenceDiagram
-    accTitle: From a click to a preview tab
-    accDescr: The reviewer clicks Ready in the PR comment. The link stays on the GitHub page and carries the preview URL, PR number, and commit SHA. The extension checks them and that the click came from that PR's page, then opens a preview tab titled with the PR number. A link anywhere else opens nothing.
-    actor reviewer as Reviewer
-    participant github as GitHub page
-    participant ext as Extension
-    participant tab as Preview tab
-    reviewer->>github: click Ready
-    github->>ext: preview URL, PR number, SHA
-    alt it's that PR's page
-        ext->>tab: open the PR's preview
-        tab-->>reviewer: tab titled PR #35;1234 preview
-    else anywhere else
-        ext--xgithub: no tab opens
-    end
-```
-
 Say you click Ready on PR #1234. The link only points back at the PR page, with the
 preview's address, the PR number, and the commit in its fragment. Without the
 extension, that's all that happens. With it, a content script on GitHub catches the
-click and hands those details to the extension, which opens the new tab.
+click and hands those details to the extension, which checks that the click came from
+that PR's page before opening the new tab.
 
 ## Local dev with the same extension
 
@@ -252,10 +226,10 @@ tell which agent's work you're looking at.
 
 ### Better packaging
 
-In February, one engineer had set up a Requestly based workflow for their own reviews. Nobody else
+In February, one engineer had set up a Requestly-based workflow for their own reviews. Nobody else
 picked it up, and they rarely used it themselves. This workflow and the extension do the same thing: they redirect the app's bundles to the PR's build on the preview CDN.
 
-In April a change broke the Requestly based workflow, and nobody noticed until August. On the other hand, the extension spread across the company within two weeks because it made the adoption dead simple.
+In April a change broke the Requestly-based workflow, and nobody noticed until August. On the other hand, the extension spread across the company within two weeks because it made the adoption dead simple.
 
 ```mermaid
 flowchart TD
@@ -276,34 +250,24 @@ flowchart TD
 
 As engineers, we can't expect people to use our tools just because they exist. A working tool isn't enough: it needs to meet the users where they are and improve their workflows in such an obvious way that they jump on it.
 
-For the PR Previews, it meant a one click workflow because non-technical users shouldn't have to understand Requestly regex-based rules. For the local dev, `pnpm dev`, the command everyone (their agent mostly) already ran, now opens the app in a dev tab and they can see the changes in realtime without having to know about ports, proxies and certificates.
+For the PR previews, it meant a one-click workflow because non-technical users shouldn't have to understand Requestly regex-based rules. For the local dev, `pnpm dev`, the command everyone (their agent mostly) already ran, now opens the app in a dev tab and they can see the changes in real time without having to know about ports, proxies and certificates.
 
-### Good distribution and UX is a requirement
+### Distribution and UX are part of the tool
 
-This could have been enough to improve the productivity of the enthusiast users. But it wouldn't have been enough to move the needle significantly and help onboard all the other users. For them, it's important that our tools have as little friction as possible.
-
-Then **you need to sell what the tools enable, not the tool itself**. In this case, one of the goals is to enable more contributions from non-engineers: these users don't care about the extension or the local dev workflow themselves.
-
-These users are further away from the product making workflows than engineers. They also care about different outcomes and are doing many other things than working on the product "hands-on". They have a problem and want it fixed. They're likely still discovering that they can now contribute to codebases with agentic tools, so they're a bit hesitant and not aware of everything that goes into making a successful contribution. If their onboarding needs 5+ steps documented somewhere only an old Slack post links to, they just won't do it.
+That alone would have helped early adopters, not everyone else. To reach non-engineers,
+**you need to sell what the tools enable, not the tool itself**, and remove onboarding
+friction. They have other jobs, a problem they want fixed, and no interest in browser
+extensions or local dev setups. Most are still learning what it takes to ship a change
+with coding agents. If onboarding takes 5+ steps buried in an old Slack post, they won't
+do it.
 
 In this case, the extension is already installed and enabled for every user. I worked with our IT department to make sure of that: IT force-installs it in every managed Chrome, so "install & enable the extension" isn't an onboarding step anymore.
 
-When I announced the new PR previews, I didn't focus on the extension itself, I announced that they can now verify their agents' output in one click.
+When I announced PR previews, I barely mentioned the extension. I told people they could now verify their agents' output in one click.
 
 Then people started changing it. Within two weeks, a colleague added a reset action,
 another added staging URLs, and others shipped small quality-of-life improvements. The
 extension shipped 12 releases in its first 14 days.
-
-```mermaid
-flowchart TD
-    accTitle: The first two weeks on main
-    accDescr: September 15, the PR previews merge, followed by four fixes and three releases the same day. September 18, managed Chrome builds ship and the Requestly fallback leaves the PR comment. September 22, a colleague adds a reset action. September 23, another colleague adds staging URLs. September 28, local dev ships, pnpm dev becomes the default, and the searchable picker and rename and remove land, across four releases. September 29, the local dev announcement.
-    d15["Sep 15<br/>PR previews merge<br/>four fixes, three releases"] --> d18["Sep 18<br/>Managed Chrome builds<br/>Requestly leaves the PR comment"]
-    d18 --> d22["Sep 22<br/>A colleague adds a reset action"]
-    d22 --> d23["Sep 23<br/>Another colleague adds staging URLs"]
-    d23 --> d28["Sep 28<br/>Local dev, pnpm dev by default<br/>searchable picker, rename and remove<br/>four releases"]
-    d28 --> d29["Sep 29<br/>Local dev announcement"]
-```
 
 That's the other payoff of putting a tool in everyone's browser: people notice what's
 missing, and they improve it.
@@ -312,20 +276,20 @@ missing, and they improve it.
 
 Most teams assume an internal Chrome extension means a Chrome Web Store listing and a
 review queue. We really didn't want an internal tool to be publicly available, so we
-skipped both and hosted it in a bucket instead.
+skipped both and hosted it in a private bucket instead.
 
 ```mermaid
 flowchart LR
     accTitle: From a merge to every laptop
-    accDescr: A merge on main triggers CI, which signs the extension package and uploads it with a small update feed to a public bucket. IT's policy force-installs the extension in every managed Chrome. Each managed Chrome polls the feed and installs the new version when it appears.
+    accDescr: A merge on main triggers CI, which signs the extension package and uploads it with a small update feed to a private bucket. IT's policy force-installs the extension in every managed Chrome. Each managed Chrome polls the feed and installs the new version when it appears.
     merge["Merge on main"] --> ci["CI signs the package"]
-    ci --> bucket["Public bucket<br/>package and update feed"]
+    ci --> bucket["Private bucket<br/>package and update feed"]
     policy["IT policy<br/>force-install"] --> chrome["Every managed Chrome"]
     chrome -->|polls the feed| bucket
 ```
 
 Say we merge a fix. CI signs the package with the same key as every release before it,
-so the extension keeps its ID, and uploads it to a public bucket next to a small
+so the extension keeps its ID, and uploads it to a private bucket next to a small
 update feed. Every managed Chrome checks that feed and updates itself. The job uploads
 the package before the feed and refuses to publish an older version, so a release
 can't break or roll back anyone's install.
@@ -338,7 +302,7 @@ Ultimately, this is all a workaround for our architectural technical debt. We're
 moving towards decoupling the frontend from the backend that serves it. Once the
 frontend owns its page, previews can be plain static hosting and `pnpm dev` can serve
 the app itself. Given the scale of our codebases (10 years old, 3M+ lines of code),
-it's still a decent way off. But at least now we can move faster!
+it's still a long way off. Until then, we can ship faster.
 
 It's early, and the numbers are noisy, so this groups them by two weeks. Through July
 and most of August, the median time from opening a PR to merging it sat between 17 and
