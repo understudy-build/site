@@ -1,0 +1,274 @@
+---
+title: 'Filming software: building a 320 fps GPU video studio without knowing Rust'
+description: 'Treating product demos like cinematography: how clear boundaries and layered checks produced a 16,600-line Rust and wgpu studio in three days, how its shaders and ring buffer work, and how it pairs with headless Chrome.'
+publishedAt: '2026-12-08'
+categories:
+  - 'Architecture'
+  - 'Guardrails'
+  - 'Performance'
+locale: 'en'
+---
+
+import { BarChart } from '~/components/charts'
+import { StudioLensDemo, StudioPassesDemo, StudioPipelineDemo } from '~/components'
+
+In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust) and [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy), I argued that once coding agents write strong code, shipping speed comes down to clear architecture and checks you can trust. Over three days in December 2026, I tested that claim by building a tool for filming software in a stack where I had zero prior expertise: Rust and GPU rendering.
+
+The result is [`studio`](https://github.com/understudy-build/studio), a 7-crate workspace (a crate is Rust's unit of packaging, like an npm package) totaling 16,671 lines of Rust, including 1,766 lines of WGSL GPU shaders and 47 tests. Instead of recording a flat screen capture, it points a virtual camera with optical depth of field at screenshots, live browser recordings, and scripted motion streams, turning them into 3D hardware photographs and H.264 showcase films with no 3D model files. On Apple Silicon, it renders and encodes a 735-frame 1080p film in 2.30 seconds (~320 fps), and renders multi-surface 4K launch films 9x faster than headless Chrome and `three.js`.
+
+<figure className="not-prose border-line-strong bg-panel text-fg my-8 border font-mono text-xs">
+  <video
+    src="/img/demos/studio-showcase.mp4"
+    poster="/img/demos/studio-showcase-poster.jpg"
+    controls
+    loop
+    muted
+    playsInline
+    className="block w-full bg-black"
+  />
+  <figcaption className="border-line bg-panel-2 text-muted border-t px-3 py-2 text-xs">
+    An 8.2-second 720p showcase of understudy.build rendered offline by studio from one 2x
+    full-page screenshot and a JSON shot list, then verified by studio qc.
+  </figcaption>
+</figure>
+
+## Why build this when headless Chrome already worked
+
+I use agent-driven videos when launching software features at work and on side projects. Before `studio`, those films ran through headless Chrome and `three.js`: a script flew a camera over app screenshots, captured every frame as a JPEG, and passed the sequence to `x264`.
+
+That setup worked well. A 45-second 4K launch film took close to three minutes (165 seconds), which was fine for an occasional export. I wanted to push that experience in two directions: cut render times from minutes to a few seconds so iterating on timing feels immediate, and split the monolith into small, low-level primitives (device specs, camera math, GPU rendering, video quality checks) that coding agents can combine without being locked into one scene template.
+
+Because I do not write Rust or GPU shaders, I steered the work from the outside: a clear specification of inputs and outputs, strict boundaries between crates, my global `AGENTS.md` instructions, watching every rendered video myself, and later adding strict Rust tooling and automated checks.
+
+## How a virtual camera films a flat screenshot
+
+The laptop photo below uses zero 3D model files and zero headless browser windows.
+
+![A 3D photograph of understudy.build on a Space Black MacBook Pro rendered from one flat screenshot and pure shader math](~/assets/studio-desk-photo.jpg)
+
+A GPU runs the same small program on millions of pixels in parallel. That program is a shader (written here in WGSL, the WebGPU Shading Language). Rather than loading thousands of 3D mesh triangles for a laptop lid and keyboard, `studio` draws one oversized triangle covering the output frame. For every pixel, the shader shoots a mathematical ray from the virtual camera through that pixel into a 3D scene defined by equations:
+
+- Plane and box intersections test whether the ray hits the flat glass screen, the aluminum chassis, or the walnut desk.
+- Signed distance functions (SDFs) shape rounded corners, the recessed keyboard well, the thumb notch, and the speaker grilles from exact millimetre measurements stored in the `device` crate (for example, a 14-inch MacBook Pro lid is 312.6 × 207.1 mm with a 304.5 × 197.8 mm active display).
+- Texture lookup maps any ray hitting the active screen directly onto a stitched 2x PNG screenshot of the web page, shifted vertically by `scroll_pt` to simulate scrolling, then blends a soft reflection from an HDRI (a 360-degree studio lighting image) over the glass.
+
+Because the laptop lid tilts back from the camera, its top edge sits farther from the lens than its bottom edge. Just like a physical lens, only one distance is razor sharp (the focal plane). Points in front of or behind that plane spread into a soft disc called the circle of confusion (CoC). Lower f-numbers like `f/1.4` open the virtual aperture wide and blur everything away from focus fast; higher f-numbers like `f/8.0` keep almost the entire screen sharp.
+
+![A close-up text macro at f/1.4 showing sharp focus on the headline with optical bokeh falling off across the tilted screen](~/assets/studio-text-macro.jpg)
+
+All camera choreography lives in a pure CPU crate (`optics`) with zero GPU dependency. A JSON shot list specifies each shot's duration, easing curve, scroll range, aperture, and aim/focus coordinates. Every animated field accepts either a scalar (`11.0`) or a `[start, end]` range (`[-22.0, -17.0]`), and `optics` evaluates a `CameraState` per frame before the GPU starts.
+
+```json title="examples/understudy.json"
+{
+  "name": "Hero into STUDIES & WRITING",
+  "duration_sec": 4.5,
+  "aim_u": [0.02, 0.0],
+  "aim_v": 0.05,
+  "align_top": true,
+  "focus_u": [0.14, 0.0],
+  "focus_v": [0.14, 0.02],
+  "yaw_deg": [14.0, 7.0],
+  "dist_scale": [0.96, 0.92],
+  "f_number": 3.6,
+  "scroll_pt": [0.0, 700.0],
+  "easing": "glide"
+}
+```
+
+Drag the aperture, focus plane, or probed row below to see how the tilted screen creates near (negative) and far (positive) circle-of-confusion values, and how the blur pass samples around a pixel.
+
+<StudioLensDemo client:visible />
+
+## Inside the 4-pass GPU pipeline (and why it hits 320 fps)
+
+The initial Rust build was already fast enough to beat headless Chrome. Pushing it to ~320 fps end-to-end on 1080p video (735 frames rendered and encoded in ~2.30 seconds, within 0.2 seconds of an M1 Max's zero-copy hardware H.264 ceiling) meant cutting redundant passes, shrinking memory traffic, and keeping the CPU, GPU, and hardware encoder busy at the same time.
+
+Every frame runs through four GPU passes inside `PostChain` (`crates/lens/src/post.rs` and `crates/lens/src/shaders.rs`):
+
+1. `SCENE_WGSL` packs the signed blur radius into the alpha channel. Depth of field normally needs two textures, one for color and one for depth. Because the rendered frame is opaque, `studio` writes linear RGB into `.rgb` and the signed circle of confusion in pixels into `.a` (`scene_col.a`, negative in front of focus, positive behind it) of one `Rgba16Float` texture. That deletes a whole render target and removes repeated lens math downstream.
+2. `DOWNSAMPLE_MIPS_WGSL` builds a 5-level mipmap pyramid in one dispatch. Wide lens blur needs pre-averaged, smaller copies of the image (mipmaps) so sparse samples do not shimmer. Instead of running five separate render passes to halve the frame five times, one compute shader uses on-chip shared memory to write mip levels 1 through 5 in a single pass.
+3. `DOF_HALF_WGSL` computes optical bokeh at half resolution. Blur carries no crisp detail, so running it at half width and half height cuts the pixel count by 4x. Sharp pixels (`max_near_coc <= 0.70`) exit immediately with zero taps. Out-of-focus pixels sample neighbors along a golden-angle Vogel spiral, adapting between 12, 20, and 28 taps based on blur radius. Instead of calling `sin` and `cos` inside the loop, each tap rotates the sample direction with two multiplies using precomputed constants (`GA_COS = -0.73736888`, `GA_SIN = 0.67549029`).
+4. `FINISH_PACK_WGSL` fuses film finishing with BT.709 NV12 video packing. The final compute shader blends full-resolution sharp pixels with the half-resolution bokeh, applies corner chromatic aberration, halation, film tone mapping (or neutral passthrough), vignette, and grain, composites any 2D overlay on top, and outputs packed NV12 video bytes directly.
+
+<StudioPassesDemo client:visible />
+
+Packing NV12 on the GPU removes a major bandwidth bottleneck. An uncompressed 1080p RGBA frame is 4 bytes per pixel, whereas video encoders expect NV12 (full-resolution brightness `Y` plus half-resolution color `UV`), which is 1.5 bytes per pixel. Converting RGBA to NV12 on the CPU wastes cycles and copies more than twice as much data off the GPU. Apple's hardware H.264 encoder (`h264_videotoolbox`) accepts NV12 directly, so `FINISH_PACK_WGSL` feeds silicon without touching CPU color math.
+
+Even fast shaders stall if each frame finishes before the next one begins. `PostChain` keeps four frames in flight through a 4-slot staging ring buffer (`RING_SLOTS = 4`) and a background writer thread, while `studio render` starts GPU setup, PNG/HDRI decoding, and `ffmpeg` concurrently at startup.
+
+<StudioPipelineDemo client:visible />
+
+## Two scenes, one backend
+
+On day two, I needed a wider vocabulary for launch films: floating screenshots on a floor, soft drop shadows, theme or language wipes with a glowing caret, close-up detail patches, and word-by-word rising titles.
+
+Rather than building a second renderer, PR #1 added a pure CPU `stage` crate (JSON format, keyframed tracks, orbit camera, SVG and font rasterization) and a thin `StageEngine` raster pass that feeds the same `PostChain` and `ffmpeg` pipe as `LensEngine`.
+
+```mermaid
+flowchart LR
+    accTitle: Two scene engines feeding one shared GPU post chain and ffmpeg encoder
+    accDescr: LensEngine ray-casts the 3D laptop chassis and outputs linear color with signed CoC in alpha. StageEngine rasterizes flat 3D surfaces into color and blur targets plus a pack pass, and renders a separate 2D overlay layer. Both engines feed PostChain for mipmaps, half-res DoF, finish, sRGB overlay compositing, and GPU NV12 packing, which streams through a 4-slot staging ring into ffmpeg.
+    Lens["LensEngine (ray-cast laptop)"] --> Post["PostChain (mips, half-res DoF, finish, NV12)"]
+    Stage["StageEngine (3D cards, wipes, shadows)"] --> Post
+    Overlay["StageEngine (2D title overlay)"] -->|sRGB composite after finish| Post
+    Post -->|"4-slot staging ring"| Ffmpeg["ffmpeg (VideoToolbox / x264)"]
+```
+
+One visual snag surfaced immediately on titles. GPU shaders do lighting math in linear light (where doubling a value doubles physical energy), whereas browsers composite CSS text in sRGB (gamma-encoded values). Blending semi-transparent rising titles in linear light made them look washed out compared to a browser. Moving `over_finished` to composite overlays in sRGB after the film finish matched browser rendering and kept titles free of vignette, blur, and grain.
+
+![A stage frame showing a rounded card on a floor with a purple wipe caret transitioning from dark mode to light mode and a sharp sRGB title overlay](~/assets/studio-stage-wipe.jpg)
+
+Extracting `PostChain` out of `LensEngine` also gave a clean regression proof: the 735-frame laptop showcase rendered byte-identical before and after the refactor. Making vignette a configurable uniform kept PSNR (peak signal-to-noise ratio, a pixel-level fidelity metric where values above 40 dB look visually identical) above 100 dB, shifting only 1 channel value in 3 million by 1 level from floating-point rounding.
+
+## Pairing studio with headless Chrome instead of rebuilding a browser
+
+Moving from custom scripts in headless Chrome to declarative JSON (`shots.json` and `stage.json`) bought a 9x to 10.6x speedup and removed repeated framing and color mistakes, at a clear cost in flexibility. Static screenshots cannot show someone typing into a search box, opening a dropdown, or dragging a live slider. Fixed easing curves cannot express damped spring physics or audio-beat choreography. Minimal title overlays cannot replace CSS Grid, Flexbox, icons, and web fonts.
+
+The tempting mistake is to keep adding UI layout, text shaping, and animation features to Rust until you have rebuilt a worse browser. The cleaner architectural boundary separates what each engine is built for:
+
+- Chrome is the strongest 2D UI, typography, layout, and live-interaction engine available.
+- `studio` is a fast 3D optical camera, compositor, hardware video encoder, and automated quality gate.
+
+On day three, PR #3 added five primitives (`crates/stage/src/media.rs`, `motion.rs`, `crates/lens/src/pipe.rs`, plus shader and device extensions) so Chrome, Playwright, and code-mode scripts feed straight into `studio`'s GPU backend instead of competing with it.
+
+```mermaid
+flowchart LR
+    accTitle: Hybrid architecture pairing Chrome and code-mode scripts with studio's GPU pipeline
+    accDescr: Playwright captures live app recordings and transparent HTML HUD overlays. Code-mode scripts stream per-frame NDJSON motion overrides over stdin. Raw browser RGBA streams enter PipeEngine directly. LensEngine, StageEngine, and PipeEngine all converge on PostChain for depth of field, finish, sRGB overlay compositing, and GPU NV12 packing into ffmpeg VideoToolbox and studio qc.
+    Browser["Chrome / Playwright (live UI frames + transparent HTML HUD)"] --> Lens["LensEngine (3D device shells + companion)"]
+    Browser --> Stage["StageEngine (3D cards, wipes, SDF cursor/spotlight)"]
+    Browser --> Pipe["PipeEngine (studio pipe for raw RGBA)"]
+    Script["Code-mode script (NDJSON --motion -)"] --> Stage
+    Lens --> Post["PostChain (DoF, finish, sRGB overlay, GPU NV12)"]
+    Stage --> Post
+    Pipe --> Post
+    Post --> Encode["ffmpeg VideoToolbox + studio qc"]
+```
+
+### Video and frame-sequence textures
+
+Previously, `studio` uploaded one static PNG screenshot to the GPU once at startup. With `crates/stage/src/media.rs`, any screen in `LensEngine` (`--page` or `page_image`) and any card in `StageEngine` can bind a video clip (`.mp4`, `.mov`, `.webm`, `.mkv` decoded through `ffmpeg`) or a numbered image sequence (`frames/frame_%04d.png`).
+
+On the GPU side, this is a dynamic texture: before each frame renders, `studio` overwrites mip level 0 of that texture slot with the next browser frame and regenerates its mipmaps on the GPU so angled views stay anti-aliased. Playwright records real interactive DOM behavior once at native speed, and `studio` films that live recording inside a 3D hardware shell or floating stage card with shallow depth of field and hardware encoding.
+
+### Per-frame motion streams (`--motion -`)
+
+Rather than stuffing dozens of spring solvers and procedural choreography modes into `stage.json`, `crates/stage/src/motion.rs` lets any track accept pre-sampled per-frame arrays (`Track::Frames`) and lets `studio stage` read newline-delimited JSON (NDJSON, one JSON object per frame) from `--motion -` on `stdin`.
+
+A model working in code-mode can write arbitrary physics, beat-synced jumps, or staggered grid layouts in ten lines of JavaScript and stream exact camera and surface transforms into the Rust renderer with no temporary files:
+
+```bash
+node -e '
+for (let i = 0; i < 120; i++) {
+  const t = i / 30;
+  const dist = t < 2.6
+    ? 15.2 - 3.0 * (1 - Math.exp(-3.6 * Math.max(0, t - 0.35)) * Math.cos(5.2 * Math.max(0, t - 0.35)))
+    : 12.2 + 2.4 * (1 - Math.exp(-3.4 * (t - 2.6)) * Math.cos(4.8 * (t - 2.6)));
+  console.log(JSON.stringify({
+    camera: { distance: +dist.toFixed(4), azimuth_deg: +(-11 + 16 * (t / 4)).toFixed(4) }
+  }));
+}
+' | studio stage stage-cmdk.json \
+  --motion - \
+  --overlay cmdk-hud-seq/frame_%04d.png \
+  --encoder videotoolbox --crf 20 \
+  -o stage-cmdk.mp4
+```
+
+### Transparent Chrome overlays (`--overlay`)
+
+Every RGBA pixel stores four numbers: red, green, blue, and alpha (opacity from `0` for see-through to `1` for solid). Taking a Playwright screenshot with `omitBackground: true` (or exporting a VP9 WebM with alpha) leaves the page background at `alpha = 0` so only the UI element remains visible.
+
+Passing `--overlay` to `studio render`, `studio stage`, or `studio pipe` hands a single transparent PNG or a numbered frame sequence (`hud/frame_%04d.png`) to `PostChain`, which composites it in sRGB after the film finish. Complex badges, pill bars, keycap indicators, and Tailwind layouts stay in HTML/CSS where they are easy to build and animate per frame, while remaining razor-sharp and free of lens blur, vignette, and film grain.
+
+### Cursor, click ripples, spotlights, and multi-device 3D shells
+
+A small set of visual effects genuinely belongs in WGSL shaders because they are pure distance math and run in microseconds on the GPU:
+
+- Keyframed cursors (`arrow`, `pointer`, `dot`), expanding click ripples, and feathered rounded-rectangle spotlights (`type: "spotlight"` dimming the frame outside a focus region) cover most product walkthroughs without launching a browser.
+- `crates/device/src/lib.rs` already held millimetre specs for 12 Apple devices. PR #3 extended the ray-cast shader beyond MacBook Pro to render Studio Display (aluminum enclosure and L-stand), iPhone 18 Pro (frame band, Dynamic Island, and side buttons), iPad Pro, and iPhone Duo, plus `--companion-device` to frame two devices together on one desk.
+
+![A Studio Display paired with a companion iPhone 18 Pro on one desk showing understudy.build rendered from two screenshots and millimetre hardware specs](~/assets/studio-multi-device.jpg)
+
+Putting four of these primitives together on a real `Cmd+K` search flow shows how the hybrid pipeline behaves in practice. Playwright opened [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy), pressed `Cmd+K`, typed `studio` letter by letter to filter the live index, pressed `Enter` to navigate to this post, and saved 60 frames. A second headless Chrome pass rendered a 120-frame transparent overlay sequence with a bottom-left badge and a bottom-right keyboard indicator that highlights `⌘+K` when the search modal opens and `↵` when `Enter` confirms navigation. The damped-spring script above streamed 120 frames of camera motion over `stdin` (zooming in as the search dialog opens and pulling back after navigation), while `studio stage` bound the Playwright sequence as a live 3D card texture, faded in a GPU SDF spotlight around the search modal, and composited the animated Chrome HUD sequence in sRGB. Rendering and VideoToolbox-encoding all 120 frames at 1080p took 0.92 seconds (131 fps), with 0.03 seconds of startup.
+
+<figure className="not-prose border-line-strong bg-panel text-fg my-8 border font-mono text-xs">
+  <video
+    src="/img/demos/studio-hybrid-stage.mp4"
+    poster="/img/demos/studio-hybrid-stage-poster.jpg"
+    controls
+    loop
+    muted
+    playsInline
+    className="block w-full bg-black"
+  />
+  <figcaption className="border-line bg-panel-2 text-muted border-t px-3 py-2 text-xs">
+    A 4-second hybrid render of Cmd+K navigation across understudy.build: live Playwright
+    frames on a 3D stage card, damped-spring camera motion piped via --motion -, a timed
+    GPU SDF spotlight, and an animated transparent Chrome HUD with bottom-right ⌘+K / ↵
+    keycap states via --overlay (120 frames at 1080p in 0.92 s).
+  </figcaption>
+</figure>
+
+### Standalone `studio pipe` for browser-only renders
+
+Some scenes belong entirely in Chrome (custom Canvas data visualizations, WebGL scenes, or full-bleed interactive flows with no 3D framing). Even there, Chrome is slow at encoding frames into video. `studio pipe` (`crates/lens/src/pipe.rs`) accepts raw RGBA frames on `stdin` or a PNG sequence, runs them through optional GPU film finishing, alpha overlays, and BT.709 NV12 packing, encodes via VideoToolbox, and runs `studio qc` on the output.
+
+```bash
+studio pipe \
+  --input cmdk-seq/frame_%04d.png --fps 15 \
+  --tone film --grain 0.015 --vignette 0.08 \
+  --overlay cmdk-hud.png \
+  --encoder videotoolbox --qc \
+  -o piped-cmdk.mp4
+```
+
+Running that command on the 60-frame `Cmd+K` sequence encoded the video in 0.43 seconds (142.7 fps) and surfaced an immediate example of `studio qc` doing its job: `--qc` flagged frame 39 (`non-cut luma step 6.07/255 > 3.0/255`), the exact frame where pressing `Enter` navigated from the dimmed search dialog to the destination post.
+
+| Job                                             | Best tool           | Why                                                                                    |
+| ----------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------- |
+| Live UI interactions, typing, charts, rich HUDs | Chrome / Playwright | Full DOM, CSS Grid/Flexbox, web fonts, and real interactive app state                  |
+| Spring physics, beat sync, procedural layouts   | Code-mode script    | Arbitrary math in a few lines of JS/TS, streamed as per-frame NDJSON via `--motion -`  |
+| 3D device shells, DoF, wipes, cursors, encoding | `studio` (Rust/GPU) | Millimetre geometry, 130–320 fps optical rendering, GPU NV12 VideoToolbox, `studio qc` |
+
+## How you trust 16,600 lines you cannot write by hand
+
+Shipping 16,671 lines of Rust and WGSL in three days only pays off if you can trust changes in a language you do not read fluently. Every piece of the setup maps onto the [behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy):
+
+| Layer                     | What enforced it in `studio`                                                                                                                                                                                                              | Concrete catch or effect                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundations            | 7 small crates separating pure CPU math (`device`, `optics`, `stage`, `qc`) from GPU code (`lens`), typed `thiserror` enums, and `unsafe_code = "forbid"`                                                                                 | `studio validate` and `cargo-mutants` run on CPU crates with no GPU; adding `stage` reused `PostChain` without breaking `LensEngine`                                                                                                                                                                                          |
+| 2. Deterministic checks   | Rust `1.100.1`, 25+ `rustc` lints, `clippy` pedantic + nursery + cargo + 83 restriction lints (`#[expect(..., reason = "...")]`), `cargo-deny`, `cargo-vet`, `cargo-shear`, `cargo-hack`, `jscpd` (≤ 2.5%), CI with macOS Metal GPU tests | Caught 2 `serde_json` security advisories (`RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`), unused `tiny-skia` and `serde` deps, a UTF-8 byte-slicing panic in `parse_hex` (`crates/stage/src/lib.rs`), non-exhaustive `PhotoRecipe` matching, production `.expect()` / `std::process::exit(1)`, and unchecked `fs::create_dir_all` |
+| 3. Context                | Global `AGENTS.md` (small vertical slices, pit-of-success APIs, make illegal states unrepresentable, verify each slice) and declarative shot/stage JSON contracts                                                                         | Kept crates decoupled from commit 1 instead of growing one large script                                                                                                                                                                                                                                                       |
+| 4. Automated verification | `studio preview` (contact sheet in < 0.3 s) and `studio qc` (border leaks < 8%, contrast span `p98 - p02 >= 40`, clipped white < 2%, non-cut luma step ≤ 3.0/255, frame diff ≤ 18.0)                                                      | Exits non-zero when framing leaks, highlights clip, or an unplanned flash frame slips into a video                                                                                                                                                                                                                            |
+| 5. Human review           | Watching every rendered video output                                                                                                                                                                                                      | Caught pacing and framing taste, and drove the performance push                                                                                                                                                                                                                                                               |
+
+After the features worked and the videos looked right, I asked an agent to wire up strict Rust tooling across the workspace (PR #2). Every finding in row 2 surfaced on its first run. I would not have caught a UTF-8 byte-slicing panic or two transitive security advisories by scanning Rust diffs myself.
+
+Watching the rendered videos closed the loop on the product side. Visual output is an unforgiving oracle: you do not need to understand Vogel-spiral sampling to notice a jittery pan, muddy contrast, or a slow export.
+
+## Benchmarks and where this stops working
+
+The chart below compares a real 45.2-second, 1,085-frame launch film (48 screenshots at 2880×1800, 23 dropping tiles with shadows, a wipe, 4x detail patches, and 8 overlay elements) rendered and master-encoded on an M4 Max in PR #1.
+
+<BarChart
+  client:visible
+  title="45.2 s (1,085-frame) launch film: render + master encode time"
+  index="resolution"
+  unit="s"
+  series={{
+    chrome: 'Chrome + three.js',
+    x264: 'studio stage (x264 slow)',
+    vt: 'studio stage (VideoToolbox)',
+  }}
+  data={[
+    { resolution: '1080p', chrome: 56, x264: 18, vt: 5.3 },
+    { resolution: '4K', chrome: 165, x264: 76, vt: 18.3 },
+  ]}
+/>
+
+Loading all 74 images (decoding, building mipmaps, uploading textures, and laying out SVG text) takes about 0.4 seconds. With VideoToolbox, `studio stage` runs 10.6x faster at 1080p and 9x faster at 4K while scoring 49.7 dB PSNR against a lossless render. On `x264 slow`, the software encoder itself becomes the ceiling.
+
+I have not hit the limit of this workflow on `studio` yet, so I cannot point to a concrete failure I experienced here. My expectation is that it breaks down in the same place any fast-growing codebase does: once system behavior stops being cheap to verify end to end at scale, or once changes start fighting earlier abstractions. A self-contained CLI whose output is a deterministic MP4 has a tight verification loop. A multi-team distributed system with stateful migrations asks much more of every layer in the hierarchy.
+
+Clear problem definition, small composable boundaries, and verification-driven iteration got me 16,600 lines of strict, 320 fps Rust and WGSL without knowing either language, and left me with a working mental model of how GPU video rendering and browser compositing fit together.
