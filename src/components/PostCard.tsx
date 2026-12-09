@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import type { BlogPostSummary } from '~/lib/post'
 import { formatMonthYear } from '~/lib/date'
 import { UI_STRINGS } from '~/lib/site'
-import { Tag } from './Tag'
+import { CardTabs } from './CardTabs'
 
 type Variant = 'large' | 'compact' | 'featured'
 
@@ -14,6 +14,7 @@ interface PostCardProps {
 const VARIANTS = {
   large: {
     Heading: 'h3',
+    link: 'flex-1',
     card: 'flex flex-1 flex-col',
     body: 'flex min-h-44 flex-1 flex-col justify-center p-6',
     heading: 'text-[1.05rem] leading-[1.3] text-balance',
@@ -22,6 +23,7 @@ const VARIANTS = {
   },
   featured: {
     Heading: 'h2',
+    link: 'flex-1',
     card: 'flex flex-1 flex-col',
     // The body carries the heading's font size so `ch` in its columns measures title characters.
     body: 'grid flex-1 content-center items-center gap-x-6 gap-y-3 px-6 py-8 text-2xl',
@@ -31,6 +33,7 @@ const VARIANTS = {
   },
   compact: {
     Heading: 'h3',
+    link: '',
     card: 'grid grid-cols-[minmax(0,1fr)_auto_auto]',
     body: 'px-4 py-[0.85rem]',
     heading: 'text-[0.9375rem] leading-[1.3]',
@@ -47,36 +50,28 @@ export function PostCard({ post, variant = 'large' }: PostCardProps) {
     <a
       href={post.url}
       aria-label={post.title}
-      className={clsx(
-        'group border-line-strong bg-panel text-fg relative mt-[1.375rem] border',
-        styles.card,
-      )}
+      className={clsx('group text-fg flex min-w-0 flex-col', styles.link)}
     >
-      <div className="absolute top-0 -left-px flex -translate-y-full">
-        {featured && (
-          <span className="tab border-accent bg-accent text-accent-ink">Latest</span>
-        )}
-        {post.categories.map((category) => (
-          <Tag key={category} category={category} className="tab" />
-        ))}
+      <CardTabs categories={post.categories} badge={featured ? 'Latest' : undefined} />
+      <div className={clsx('border-line-strong bg-panel border', styles.card)}>
+        <div
+          className={clsx('min-w-0', styles.body)}
+          // The description sits beside the title only when the title fits its column on one line.
+          style={
+            featured
+              ? {
+                  gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${post.title.length}ch), 1fr))`,
+                }
+              : undefined
+          }
+        >
+          <Heading className={clsx('font-bold tracking-[-0.01em]', styles.heading)}>
+            {post.title}
+          </Heading>
+          <p className={clsx('text-muted', styles.description)}>{post.description}</p>
+        </div>
+        <Meta post={post} />
       </div>
-      <div
-        className={clsx('min-w-0', styles.body)}
-        // The description sits beside the title only when the title fits its column on one line.
-        style={
-          featured
-            ? {
-                gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${post.title.length}ch), 1fr))`,
-              }
-            : undefined
-        }
-      >
-        <Heading className={clsx('font-bold tracking-[-0.01em]', styles.heading)}>
-          {post.title}
-        </Heading>
-        <p className={clsx('text-muted', styles.description)}>{post.description}</p>
-      </div>
-      <Meta post={post} />
     </a>
   )
 }

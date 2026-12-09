@@ -9,7 +9,7 @@ export function Tag({
 }) {
   return (
     <span className={`tag ${className}`} data-cat={CATEGORY_SLUGS[category]}>
-      {category}
+      <span className="min-w-0 truncate">{category}</span>
     </span>
   )
 }

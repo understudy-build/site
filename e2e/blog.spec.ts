@@ -156,6 +156,45 @@ test('chart data tables do not scroll the page sideways on mobile', async ({ pag
   expect(width.scroll).toBe(width.client)
 })
 
+test('card category tabs stay on one line within their cards across narrow viewports', async ({
+  page,
+}) => {
+  for (const width of [390, 641]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/')
+    const result = await page.evaluate(() => {
+      const mainRight = document.querySelector('main')!.getBoundingClientRect().right
+      return {
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+        issues: [...document.querySelectorAll('main a[aria-label]')]
+          .map((card) => {
+            const bounds = card.getBoundingClientRect()
+            const tabs = [...card.querySelectorAll('.tab')]
+            const items = [...card.querySelectorAll('.tab, .tag')]
+            return {
+              title: card.getAttribute('aria-label'),
+              cardOverflow: Math.round(bounds.right - mainRight),
+              tabOverflow: Math.round(
+                Math.max(...items.map((el) => el.getBoundingClientRect().right), 0) -
+                  bounds.right,
+              ),
+              tabHeight: Math.round(
+                Math.max(...tabs.map((el) => el.getBoundingClientRect().height), 0),
+              ),
+            }
+          })
+          .filter(
+            ({ cardOverflow, tabOverflow, tabHeight }) =>
+              cardOverflow > 1 || tabOverflow > 1 || tabHeight > 23,
+          ),
+      }
+    })
+    expect(result.scroll).toBe(result.client)
+    expect(result.issues).toEqual([])
+  }
+})
+
 test('mobile contents opens to section links', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/blog/2022/the-tree')
