@@ -1,0 +1,432 @@
+---
+title: 'The hidden state machines breaking your React app'
+description: 'Auditing a mature React codebase turned up roughly 110 implicit state machines and 40 broken lifecycles. How explicit tagged-union state machines fix them, and the side-effect and persistence problems behind mini-fsm.'
+publishedAt: '2026-12-10'
+categories:
+  - 'React'
+  - 'Architecture'
+  - 'OSS'
+locale: 'en'
+---
+
+import { StateMachineDemo } from '~/components'
+
+In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I mentioned using coding agents to tackle larger structural cleanups, starting with fixing the implicit state machines hiding inside a production app.
+
+In November 2026, I audited a mature SaaS React codebase for lifecycles spread across booleans, nullable fields, `useEffect` chains, and `useRef` latches. The audit found roughly 110 implicit state machines. Around 40 of them had reachable wrong or stuck states: actions that fired duplicate requests, spinners that never stopped after an error, modals reopened by stale responses, and abandoned navigations firing later. Over four days, 24 pull requests replaced the worst of them.
+
+Explicit tagged-union state machines, with declared transition graphs and structured side-effect channels, eliminate these impossible states. They also make UI workflows easier to read, extend, maintain, and verify.
+
+## How implicit state machines fail
+
+Every time a React component models a multi-step lifecycle with independent booleans, it builds an implicit state machine whose legal states are only in the author's head. Four booleans (`isPaying`, `isConfirming`, `isRedirecting`, `isCancelled`) plus a nullable `error` create 16 flag combinations, multiplied by error states. Only four or five of those combinations make sense. The rest are bugs waiting for a slow network or a second click.
+
+Across the 40 broken lifecycles in the audit, the same four failure modes showed up again and again.
+
+| Failure mode             | Hidden state shape                                                      | Failure pattern                                                                                                                                                     | What an explicit machine prevents                                                                              |
+| ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Unreset async flag       | `setLoading(true)` before `await`, reset only on success                | A settings toggle spun forever when a preflight check rejected; a setup modal dead-ended with no retry                                                              | Every `invoke` requires a `fail` handler that returns a valid next state                                       |
+| Duplicate submission     | Button stays enabled or debounce starts a second request while one runs | A submit button fired duplicate requests; a confirmation dialog triggered a second irreversible action; a slow document create duplicated the draft                 | `can(event)` disables controls while busy; in-flight states ignore repeat submit events or queue one follow-up |
+| Invisible `useRef` latch | `isSubmittingRef`, `pendingNavRef`, `isDiscardingRef`                   | An unsaved-changes prompt navigated to an abandoned route or ran its post-save action after save failure; a reconnect flow hung when an error hit after modal close | Lifecycle steps live in rendered state instead of mutable refs invisible to React                              |
+| Stale async settlement   | Late promise resolves after cancel or newer edit                        | A routing picker showed a stale target when an earlier request finished; a first autosave cleared "Saving" while a second save was still in flight                  | Leaving a state aborts its `AbortSignal` and drops queued settlements from the old entry                       |
+
+Look at how innocent an unreset async flag looks in a settings toggle:
+
+```tsx title="FeatureToggle.before.tsx"
+const [confirmVisible, setConfirmVisible] = useState(false)
+const [isCheckingImpact, setIsCheckingImpact] = useState(false)
+const [affectedCount, setAffectedCount] = useState<number>()
+
+async function handleToggleOff() {
+  setIsCheckingImpact(true)
+  const count = await fetchAffectedCount(featureId) // [!code highlight]
+  setAffectedCount(count)
+  setIsCheckingImpact(false)
+  if (count > 0) setConfirmVisible(true)
+}
+```
+
+When `fetchAffectedCount` rejected, `setIsCheckingImpact(false)` never ran. The toggle stayed disabled and spinning until the user reloaded the page.
+
+Try the same failure modes live below: the left panel uses `useState` booleans, and the right runs [`@understudy-build/mini-fsm`](https://github.com/understudy-build/mini-fsm).
+
+<StateMachineDemo client:visible />
+
+## Why `useReducer` is a floor, and why I built `mini-fsm`
+
+A plain `useReducer` over a TypeScript discriminated union is a strong baseline. Replacing three booleans with `idle | checking | confirming | saving` already cuts impossible states out of the render tree and costs zero dependencies.
+
+In a large, mature application, pure reducers stop short of the real work. Almost every broken lifecycle in our audit involved more than synchronous transitions:
+
+- Requests that must abort when the user cancels, navigates away, or starts a newer attempt.
+- Late promises that still settle after a state change and must never overwrite newer state.
+- Timers that either hold a fixed deadline across updates or reset on every keystroke.
+- One-shot outputs such as toasts, redirects, and analytics events that must fire once per transition and never replay on restore or re-render.
+- Draft or checkout state persisted across reloads and hydrated cleanly under SSR.
+- Automated reachability checks that prove no state is unreachable or permanently stuck.
+
+With raw `useReducer`, every team rebuilds that plumbing inside `useEffect` and refs, which brings the same race conditions back under a new name.
+
+[XState](https://xstate.js.org/) solves all of those problems with full statecharts (context, nested states, parallel regions, actors). It also weighs around 14 to 15 kB gzipped for the core (plus roughly 2.8 kB gzipped for `@xstate/react`) and sits between v5 and v6 beta. In our audit, none of the 110 flows needed nested hierarchies or parallel regions. They needed flat tagged unions with strict edges and clean effect lifecycles.
+
+So I started with a 0.5 kB tagged-union helper inside the app, pulled it out into a shared package, and iterated on it across those 24 pull requests. The open-source result is [`@understudy-build/mini-fsm`](https://github.com/understudy-build/mini-fsm) (v0.8.0): 4.9 kB minified (2.2 kB gzipped) for the core with zero runtime dependencies, 212 to 381 B gzipped per adapter (React, Vue, Solid 2, and Svelte 5), 0.5 kB gzipped for `/persist`, and 0.9 kB gzipped for `/verify`.
+
+## States, legal edges, and pure transitions
+
+In `mini-fsm`, there is no separate `context` bag, no nested states, and no parallel regions. All data lives on the tagged-union variant that owns it. If `invoice` only exists while a payment is in flight, `idle` does not carry `invoice?: string`.
+
+```mermaid
+stateDiagram-v2
+    accTitle: Payment machine lifecycle
+    accDescr: The payment machine starts in idle. A pay event enters paying. From paying, the request can succeed back to idle, fail back to idle with a payFailed output, be cancelled back to idle, or enter confirming on a challenge. From confirming, the request can succeed, fail, or cancel back to idle, or enter redirecting with a redirect output. Redirecting returns to idle after a timeout.
+    direction LR
+    [*] --> idle
+    idle --> paying: pay
+    paying --> idle: done (paid) / fail / cancel
+    paying --> confirming: done (challenged)
+    confirming --> idle: done (paid) / fail / cancel
+    confirming --> redirecting: done (redirect)
+    redirecting --> idle: after 3s
+```
+
+Here is the exact machine driving the right panel of the demo above:
+
+```ts title="paymentMachine.ts"
+import { machine, matches } from '@understudy-build/mini-fsm'
+
+export type Payment =
+  | { readonly _tag: 'idle' }
+  | { readonly _tag: 'paying'; readonly invoice: string }
+  | { readonly _tag: 'confirming'; readonly invoice: string }
+  | { readonly _tag: 'redirecting'; readonly invoice: string }
+
+export type PaymentEvent =
+  { readonly _tag: 'pay'; readonly invoice: string } | { readonly _tag: 'cancel' }
+
+export type PaymentOutput =
+  | { readonly _tag: 'paid'; readonly invoice: string }
+  | { readonly _tag: 'redirect'; readonly url: string }
+  | { readonly _tag: 'payFailed'; readonly message: string }
+
+export type PaymentDeps = {
+  readonly pay: (
+    invoice: string,
+    options: { readonly signal: AbortSignal },
+  ) => Promise<'paid' | 'challenged'>
+  readonly confirm: (
+    invoice: string,
+    options: { readonly signal: AbortSignal },
+  ) => Promise<
+    { readonly _tag: 'paid' } | { readonly _tag: 'redirect'; readonly url: string }
+  >
+}
+
+export const isPaymentBusy = (state: Payment) => matches(state, 'paying', 'confirming')
+
+export const paymentMachine = machine<{
+  state: Payment
+  event: PaymentEvent
+  output: PaymentOutput
+  deps: PaymentDeps
+}>()({
+  initial: { _tag: 'idle' },
+  on: {
+    cancel: {
+      from: ['paying', 'confirming'],
+      handle: () => ({ _tag: 'idle' }),
+    },
+  },
+  states: {
+    idle: {
+      to: ['paying'],
+      on: {
+        pay: (_, { invoice }) => ({ _tag: 'paying', invoice }),
+      },
+    },
+    paying: {
+      to: ['idle', 'confirming'],
+      invoke: (task) =>
+        task({
+          run: ({ invoice }, { deps, signal }) => deps.pay(invoice, { signal }),
+          done: ({ invoice }, result, emit) => {
+            if (result === 'challenged') return { _tag: 'confirming', invoice }
+            emit({ _tag: 'paid', invoice })
+            return { _tag: 'idle' }
+          },
+          fail: (_, error, emit) => {
+            emit({
+              _tag: 'payFailed',
+              message: error instanceof Error ? error.message : 'Payment failed',
+            })
+            return { _tag: 'idle' }
+          },
+        }),
+    },
+    confirming: {
+      to: ['idle', 'redirecting'],
+      invoke: (task) =>
+        task({
+          run: ({ invoice }, { deps, signal }) => deps.confirm(invoice, { signal }),
+          done: ({ invoice }, result, emit) => {
+            if (result._tag === 'paid') {
+              emit({ _tag: 'paid', invoice })
+              return { _tag: 'idle' }
+            }
+            emit({ _tag: 'redirect', url: result.url })
+            return { _tag: 'redirecting', invoice }
+          },
+          fail: (_, error, emit) => {
+            emit({
+              _tag: 'payFailed',
+              message: error instanceof Error ? error.message : 'Confirmation failed',
+            })
+            return { _tag: 'idle' }
+          },
+        }),
+    },
+    redirecting: {
+      to: ['idle'],
+      after: {
+        ms: 3_000,
+        to: () => ({ _tag: 'idle' }),
+      },
+    },
+  },
+})
+```
+
+Three design details carry most of the safety here:
+
+- Every state declares its legal outgoing edges in `to`. TypeScript rejects a missing state, an unknown target, a self-edge in `to`, or any handler, `invoke.done`/`fail`, `after.to`, or scoped `on` branch that returns a tag outside `to`. If untyped code bypasses the typechecker at runtime, `machine.transition` throws `IllegalTransition`.
+- Shared handlers live in top-level `on` with a `from` list (`from: ['paying', 'confirming']`, or `'*'`). The handler receives `state` narrowed to those variants and checks the return tag against every listed state's `to` edges.
+- Machines stay module constants. Runtime dependencies (`deps`) and side-effect handlers (`onOutput`) are passed at the call site, so React components never rebuild machines inside `useMemo` and transition handlers stay pure.
+
+Inside React, `useMachine` returns `[state, send, can]`. Because `can(event)` runs the pure transition without executing outputs, button disabled states come straight from the machine's rules instead of duplicated boolean expressions. Payloadless events accept bare tag strings (`send('cancel')`, `can('cancel')`), and `match` enforces exhaustive rendering:
+
+```tsx title="PaymentButton.tsx"
+import { match } from '@understudy-build/mini-fsm'
+import { useMachine } from '@understudy-build/mini-fsm/react'
+import { paymentMachine } from './paymentMachine'
+
+export function PaymentButton({ invoice }: { readonly invoice: string }) {
+  const [payment, send, can] = useMachine(paymentMachine, {
+    deps: { pay, confirm },
+    onOutput: {
+      paid: ({ invoice: id }) => toast.success(`Paid ${id}`),
+      redirect: ({ url }) => window.location.assign(url),
+      payFailed: ({ message }) => toast.error(message),
+    },
+  })
+
+  const payEvent = { _tag: 'pay', invoice } as const
+
+  return (
+    <div>
+      <button disabled={!can(payEvent)} onClick={() => send(payEvent)}>
+        {match(payment, {
+          idle: () => `Pay ${invoice}`,
+          paying: () => 'Paying...',
+          confirming: () => 'Confirming 3DS...',
+          redirecting: () => 'Redirecting...',
+        })}
+      </button>
+      <button disabled={!can('cancel')} onClick={() => send('cancel')}>
+        Cancel
+      </button>
+    </div>
+  )
+}
+```
+
+`useMachine` reads `deps` and `onOutput` from the latest render on each step through a ref updated in `useInsertionEffect`, so inline callbacks stay fresh without `useCallback` or `useMemo`.
+
+## The hard part: separating side effects into four channels
+
+The initial 0.5 kB tagged-union helper only handled pure transitions. Finding the right model for side effects took most of the iterations from v0.1 to v0.8.
+
+Early versions had one `enter` hook for ongoing effects and closure thunks passed to a transition callback for one-shot actions. Real production flows broke that model in three ways:
+
+1. Request lifecycles repeated the same boilerplate everywhere: create a `run` activity, catch errors, dispatch synthetic `done` and `fail` events, and remember to drop late results after leaving the state.
+2. Closure-based outputs (`emit(() => toast('Saved'))`) forced machines to be factory functions taking React callbacks, which broke module-constant machines and forced `useMemo` wrappers in components.
+3. Timers behaved differently depending on intent. A request timeout should survive same-tag progress updates, while an autosave debounce must reset on every keystroke.
+
+Splitting side effects into four distinct channels resolved all three tensions.
+
+| Channel             | Models                                                                | Lifecycle and cancellation                                                                                                                                     | Replays on restore |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `invoke`            | Single-shot async request or mutation                                 | Starts on entry with an `AbortSignal`; settles through `done` or `fail` only while that entry is still live; restarts when `key` changes                       | Yes, on subscribe  |
+| `after`             | Declarative timer (`ms`, `to`, optional `key`)                        | Clears on state exit; survives same-tag updates without `key` (deadlines), resets when `key` changes (debouncing); pauses when `ms(state)` returns `undefined` | Yes, on subscribe  |
+| `run`               | Multi-event ongoing activity (WebSockets, observers, upload progress) | Receives `{ deps, send, signal }`, pairs with optional `catch` and `restart`, mutually exclusive with `invoke`                                                 | Yes, on subscribe  |
+| `emit` / `onOutput` | One-shot transition effects (toasts, analytics, redirects)            | Queued as typed data inside pure handlers, dispatched once per step after state commits and listeners run                                                      | Never              |
+
+The order of operations inside every committing actor step is fixed so listeners never observe a half-committed state and outputs always see the new state:
+
+```mermaid
+flowchart LR
+    accTitle: Actor step execution order
+    accDescr: When a step commits, the actor first stops any replaced activity or timer, commits the new state, saves it to the persistence slot, calls onStep, notifies subscribers, dispatches queued emit outputs through onOutput, and finally starts the new state's invoke, run, or after timer if subscribed.
+    stop["1. Stop old<br/>activity & timer"] --> commit["2. Commit<br/>new state"]
+    commit --> save["3. slot.save"]
+    save --> observe["4. onStep"]
+    observe --> notify["5. Listeners"]
+    notify --> outputs["6. onOutput<br/>(emit queue)"]
+    outputs --> start["7. Start new<br/>invoke / run / after"]
+```
+
+Re-entrant `send` calls from listeners, `onOutput`, or `run` wait in a FIFO queue until the current step finishes. Before dequeuing any async settlement or timer firing, the actor checks whether the entry's `AbortSignal` or timer token is still live. If the machine already moved on, the stale work drops silently.
+
+The debounced autosave queue from the audit shows how `after.key`, `invoke.key`, and `abortOnUnsubscribe: false` combine without a single `useEffect` or promise-chain ref:
+
+```ts title="autoSaveMachine.ts"
+import { machine } from '@understudy-build/mini-fsm'
+
+export type AutoSave =
+  | { readonly _tag: 'idle' }
+  | { readonly _tag: 'editing'; readonly draft: string; readonly rev: number }
+  | { readonly _tag: 'saving'; readonly current: string; readonly queued?: string }
+  | { readonly _tag: 'failed'; readonly draft: string }
+
+export type AutoSaveEvent =
+  { readonly _tag: 'edit'; readonly draft: string } | { readonly _tag: 'retry' }
+
+export type AutoSaveDeps = {
+  readonly save: (draft: string, signal: AbortSignal) => Promise<void>
+}
+
+export const autoSaveMachine = machine<{
+  state: AutoSave
+  event: AutoSaveEvent
+  deps: AutoSaveDeps
+}>()({
+  initial: { _tag: 'idle' },
+  states: {
+    idle: {
+      to: ['editing'],
+      on: {
+        edit: (_, { draft }) => ({ _tag: 'editing', draft, rev: 1 }),
+      },
+    },
+    editing: {
+      to: ['saving'],
+      on: {
+        edit: (state, { draft }) => ({ _tag: 'editing', draft, rev: state.rev + 1 }),
+      },
+      after: {
+        ms: 1_500,
+        key: (state) => state.rev,
+        to: (state) => ({ _tag: 'saving', current: state.draft }),
+      },
+    },
+    saving: {
+      to: ['idle', 'failed'],
+      on: {
+        edit: (state, { draft }) => ({ ...state, queued: draft }),
+      },
+      invoke: (task) =>
+        task({
+          run: ({ current }, { deps, signal }) => deps.save(current, signal),
+          key: (state) => state.current,
+          abortOnUnsubscribe: false,
+          done: (state) =>
+            state.queued !== undefined
+              ? { _tag: 'saving', current: state.queued }
+              : { _tag: 'idle' },
+          fail: (state) => ({ _tag: 'failed', draft: state.queued ?? state.current }),
+        }),
+    },
+    failed: {
+      to: ['saving', 'editing'],
+      on: {
+        retry: (state) => ({ _tag: 'saving', current: state.draft }),
+        edit: (_, { draft }) => ({ _tag: 'editing', draft, rev: 1 }),
+      },
+    },
+  },
+})
+```
+
+Each edit in `editing` bumps `rev`, which resets the 1,500 ms `after` debounce. Edits that arrive while `saving` is in flight overwrite `queued` without restarting `invoke` because `key: (state) => state.current` did not change. When `save` resolves, `done` sees the latest `state.queued` and returns a new `saving` state with `current: state.queued`, coalescing any number of mid-flight edits into one follow-up save. Setting `abortOnUnsubscribe: false` lets an active save finish even if the user closes the panel or React StrictMode remounts, while stopping before any chained work starts while unsubscribed.
+
+## The other hard part: persistence and resumability
+
+The first instinct for persisting a state machine is attaching a subscriber that writes `JSON.stringify(state)` to `localStorage`. That fails in three places:
+
+- Subscribing to an actor starts its activities and timers, which you do not want during SSR or StrictMode double-invocations.
+- A subscriber misses transitions that happen while no view is mounted.
+- Saved storage is untrusted input. A deploy that renames a field or drops a state variant will crash the reducer unless you parse on load.
+
+In `mini-fsm`, persistence is a `Slot` (`{ load, save, clear? }`) built into the actor step right after committing state. The `/persist` entry wraps Web Storage (`"local"`, `"session"`, or a custom `Storage`) with any synchronous [Standard Schema](https://standardschema.dev) library (Zod, Valibot, ArkType, or Effect Schema) and per-key versioning:
+
+```ts title="cartSlot.ts"
+import { actor } from '@understudy-build/mini-fsm'
+import { createPersister } from '@understudy-build/mini-fsm/persist'
+import { z } from 'zod'
+
+const PersistedCart = z.discriminatedUnion('_tag', [
+  z.object({ _tag: z.literal('cart'), items: z.array(z.string()) }),
+  z.object({
+    _tag: z.literal('paying'),
+    items: z.array(z.string()),
+    attempt: z.string(),
+  }),
+])
+
+const persist = createPersister('local', {
+  onDiscard: (key, reason) => console.warn(`Dropped ${key}: ${reason._tag}`),
+})
+
+const cartSlot = persist('cart', PersistedCart, { version: 1 })
+export const cart = actor(cartMachine, { slot: cartSlot, deps, onOutput })
+```
+
+Four rules make resumability predictable:
+
+- The schema defines the persistence boundary on both load and save. Leaving a terminal state such as `paid` out of `PersistedCart` deletes the key automatically when the machine enters `paid` (without firing `onDiscard`), so the next visit starts fresh at `initial`.
+- Corrupt JSON, mismatched versions, or schema failures invoke `onDiscard` with a tagged reason (`load`, `json`, `version`, `invalid`, or `save`) and fall back to `initial`. Storage quota errors clear the key instead of throwing out of `send`.
+- During SSR and hydration, `useActor` and `useMachine` render `actor.initial` via `useSyncExternalStore`'s `getServerSnapshot`, then switch to the loaded client state after hydration so server and client markup never mismatch.
+- Restoring a state runs no transition handler and replays no `emit` outputs, while `invoke`, `after`, and `run` start once the first subscriber mounts. For any non-idempotent state such as `paying`, carry an idempotency key (`attempt`) on the variant itself so resuming sends the same key rather than charging twice.
+
+## Verifying machines and catching flags automatically
+
+Once a workflow lives in a pure, module-constant machine, you can model-check it in a unit test without mounting React or mocking timers. `@understudy-build/mini-fsm/verify` runs a breadth-first search across sample events, typed `invoke` settlements, and `after` timers, checking invariants and flagging unreachable or stuck states:
+
+```ts title="paymentMachine.test.ts"
+import { verify } from '@understudy-build/mini-fsm/verify'
+import { paymentMachine } from './paymentMachine'
+
+const report = verify(paymentMachine, {
+  events: [{ _tag: 'pay', invoice: 'inv-1' }, 'cancel'],
+  invokes: {
+    paying: { done: ['paid', 'challenged'] },
+    confirming: {
+      done: [{ _tag: 'paid' }, { _tag: 'redirect', url: 'https://bank.example/3ds' }],
+    },
+  },
+})
+
+expect(report).toEqual({ _tag: 'verified', states: 4 })
+```
+
+`verify` returns one of four tagged reports: `verified` (every state tag reached, none stuck, every invariant held), `incomplete` (lists `unreached` or `stuck` tags), `partial` (search hit `depth` or `maxStates` before finishing), or `broken` (the shortest trigger trace that violated an invariant).
+
+Fixing 24 flows by hand still leaves the rest of the codebase open to new boolean bugs. Alongside the refactors, I added two custom Oxlint rules targeting the exact shapes that broke most often:
+
+- `no-unreset-async-flag` flags a `useState` progress flag set before `await` or `.then` and cleared only on the success path. Across the codebase, over half of its hits were genuine stuck-loading bugs, with the rest mostly callees that already caught their own errors and a single false positive.
+- `no-ref-lifecycle-flag` flags a boolean `useRef` written inside an async callback and read in a condition, while allowing synchronous locks released in `finally`. On its first pass it stayed quiet on valid locks and surfaced latent async-ref bugs and unhandled rejections.
+
+Neither rule bans booleans or requires `useMachine`; both flag only the broken async-flag pattern.
+
+## Where explicit FSMs stop applying
+
+Requiring a finite state machine for every piece of state creates ceremony where simpler tools win. Even in our audit, several flagged flows were better fixed without a machine:
+
+- Single-request flags and derived state. When a button only toggles loading during one request with no intermediate stages, resetting the flag in `finally` (or deriving status from a single-flight lock) is shorter and clearer than a machine.
+- Server cache state. Data fetching, background refetching, pagination, and cache invalidation belong in TanStack Query, SWR, or your framework's loader. Reserve FSMs for multi-step UI orchestration such as checkouts, wizards, autosave queues, and confirmation modals.
+- Continuous or high-frequency values. Scroll offsets, drag coordinates, audio scrubbers, and animation frames change continuously per tick. Model the discrete interaction phase (`idle | dragging | settling`) as a machine if needed, and keep the coordinates in plain state or refs.
+- Orthogonal and hierarchical statecharts. `mini-fsm`'s flat tagged-union model has no nested states or parallel regions by design. Four independent concurrent modes multiply into 16 flat union members, and deeply nested sub-workflows repeat transition rules across siblings. When a domain genuinely has parallel regions or state hierarchies, XState earns its 14 to 15 kB footprint.
+
+## Model valid states first
+
+Implicit state machines do not announce themselves when you write the first boolean. They show up two years later when someone adds a retry path, a confirmation modal, or a cancel button, and one branch forgets to reset a flag or a ref.
+
+Representing lifecycles as explicit tagged unions turns those hidden combinations into compile errors, keeps side effects scoped to the state that owns them, and turns reachability into a two-millisecond test. Start with a discriminated union and `useReducer`; reach for a small machine library like `mini-fsm` once async cancellation, timers, one-shot outputs, or persistence enter the picture.
