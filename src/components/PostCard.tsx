@@ -16,7 +16,7 @@ const VARIANTS = {
     Heading: 'h3',
     link: 'flex-1',
     card: 'flex flex-1 flex-col',
-    body: 'flex min-h-44 flex-1 flex-col justify-center p-6',
+    body: 'flex min-h-44 flex-1 flex-col p-6',
     heading: 'text-[1.05rem] leading-[1.3] text-balance',
     description: 'mt-[0.6rem] text-xs leading-[1.6]',
     Meta: StackedMeta,
