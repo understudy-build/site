@@ -1,0 +1,44 @@
+.choose-diagram {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-size: 12px;
+}
+.choose-diagram select {
+  width: 100%;
+  min-width: 0;
+}
+.mermaid-preview,
+.studio pre {
+  overflow: auto;
+  padding: 20px;
+}
+.mermaid-preview svg {
+  display: block;
+  margin: auto;
+  max-width: none !important;
+  height: auto;
+}
+.mermaid-preview svg :is(.flowchart-link, .transition, .messageLine0, .messageLine1) {
+  stroke-width: 1.2px !important;
+}
+.mermaid-preview svg :is(.node rect, .actor, .statediagram-state rect) {
+  rx: 1px;
+  stroke-width: 1px !important;
+}
+.mermaid-preview svg :is(.cluster rect, .actor-line) {
+  stroke-dasharray: 4 4;
+  stroke-width: 1px !important;
+}
+.studio summary {
+  cursor: pointer;
+}
+.studio pre {
+  font: 12px/1.6 var(--mono);
+  background: var(--paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fit .mermaid-preview svg {
+  max-width: 100% !important;
+}

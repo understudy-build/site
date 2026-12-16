@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Technical drawings · understudy.build</title>
+    <style>
+      :root {
+        --mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, var(--font-mono, monospace);
+        --sans: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+        --ink: var(--foreground, #242321);
+        --aside: var(--muted-foreground, #615e57);
+        --line: var(--border, #d4d0c8);
+        --r: var(--radius, 5px);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: var(--foreground, #efeeed);
+          --aside: var(--muted-foreground, #b4b1ac);
+          --line: var(--border, #444);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.48 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 880px;
+        margin: auto;
+        container-type: inline-size;
+      }
+      header,
+      nav,
+      .tools,
+      .controls,
+      figcaption,
+      .identity {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .tools {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        padding: 9px 0 15px;
+      }
+      .identity {
+        gap: 7px;
+        letter-spacing: -0.04em;
+        font: 600 13px var(--mono);
+      }
+      .identity svg {
+        width: 21px;
+        height: 21px;
+      }
+      .identity small {
+        font: 11px var(--mono);
+        letter-spacing: 0;
+        color: var(--aside);
+        margin-left: 5px;
+      }
+      button,
+      input {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        touch-action: manipulation;
+      }
+      button {
+        border: 0;
+        background: none;
+        padding: 6px 9px;
+        white-space: nowrap;
+        min-height: 30px;
+      }
+      button:focus-visible,
+      summary:focus-visible,
+      input:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+      }
+      nav,
+      .controls {
+        font: 11px var(--mono);
+        letter-spacing: -0.03em;
+        gap: 2px;
+      }
+      nav button {
+        color: var(--aside);
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--ink);
+        box-shadow: inset 0 -1px;
+      }
+      figure {
+        margin: 0 0 26px;
+      }
+      .plate {
+        --paper: #e6e5e0;
+        --pen: #1b1b19;
+        --mid: #52524f;
+        --faint: #858580;
+        --construction: #b8b7b2;
+        --base: #deddd8;
+        --grain: 0.102;
+        --gleam: #fff6;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        padding: 16px;
+        border-radius: var(--r);
+        color: var(--pen);
+        background: radial-gradient(ellipse at 48% 41%, var(--paper) 6%, var(--base) 93%);
+        box-shadow: inset 0 0 0 1px #8882;
+      }
+      main[data-mode='mixed'] .night,
+      main[data-mode='ink'] .plate {
+        --paper: #151515;
+        --base: #080808;
+        --pen: #f7f6f1;
+        --mid: #b2b1ad;
+        --faint: #71716f;
+        --construction: #3c3c3c;
+        --grain: 0.046;
+        --gleam: #fff1;
+      }
+      .plate::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: var(--grain);
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+      }
+      .tools {
+        position: relative;
+        z-index: 1;
+        flex-wrap: wrap;
+        margin: 0 3px;
+      }
+      h2 {
+        font: 500 15px var(--sans);
+        letter-spacing: -0.026em;
+        margin: 0;
+      }
+      .controls button {
+        border: 1px solid transparent;
+        border-radius: 3px;
+        color: var(--mid);
+      }
+      .controls button:is([aria-pressed='true'], :hover:not(:disabled)) {
+        color: var(--pen);
+        border-color: var(--faint);
+        background: var(--gleam);
+      }
+      .controls button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      .controls button[data-action] {
+        border-color: var(--construction);
+        color: var(--pen);
+      }
+      .controls input {
+        width: clamp(75px, 18cqw, 160px);
+        accent-color: var(--pen);
+        margin-left: 9px;
+      }
+      .controls {
+        gap: 4px;
+      }
+      figcaption {
+        align-items: baseline;
+        gap: 12px;
+        margin: 10px 0 0;
+        letter-spacing: -0.01em;
+        text-wrap: pretty;
+      }
+      .num {
+        white-space: nowrap;
+        font: 11px var(--mono);
+        color: var(--aside);
+      }
+      svg.drawing {
+        display: block;
+        width: calc(100% + 32px);
+        margin: 0 -16px -10px;
+        overflow: hidden;
+        fill: none;
+        stroke: var(--pen);
+        stroke-width: 0.85;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .drawing text {
+        stroke: none;
+        fill: var(--pen);
+        font: 12px var(--mono);
+        letter-spacing: -0.025em;
+        font-variant-numeric: tabular-nums;
+      }
+      .drawing .label {
+        font-size: 13px;
+        font-weight: 550;
+      }
+      .drawing .tiny {
+        font-size: 10px;
+        fill: var(--mid);
+        letter-spacing: 0.03em;
+      }
+      .drawing .fine {
+        stroke: var(--faint);
+        stroke-width: 0.7;
+      }
+      .drawing .guide {
+        stroke: var(--construction);
+        stroke-width: 0.68;
+      }
+      .drawing .hidden-line {
+        stroke-dasharray: 3 5;
+      }
+      .drawing .lit {
+        stroke-width: 1.55;
+      }
+      .drawing .dot {
+        fill: var(--pen);
+        stroke: none;
+      }
+      .drawing .solid {
+        fill: var(--paper);
+      }
+
+      .drawing .copy {
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 5;
+      }
+      .drawing .construction {
+        stroke: var(--construction);
+        stroke-width: 0.6;
+        stroke-dasharray: 8 4 1 4;
+      }
+      .drawing .read {
+        font: 400 28px var(--mono);
+        letter-spacing: -0.055em;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        padding: 13px 0;
+        color: var(--aside);
+      }
+      summary {
+        color: var(--ink);
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      details p {
+        max-width: 77ch;
+      }
+      @container (max-width:580px) {
+        .identity small {
+          display: none;
+        }
+        .controls button,
+        nav button {
+          padding: 4px 6px;
+        }
+        .tools {
+          margin: 0;
+          gap: 5px;
+        }
+        h2 {
+          font-size: 14px;
+        }
+        .drawing text {
+          font-size: 15px;
+        }
+        .drawing .label {
+          font-size: 16px;
+        }
+        .drawing .tiny {
+          font-size: 13px;
+        }
+        figcaption {
+          font-size: 13px;
+          gap: 8px;
+        }
+      }
+      @container (max-width:440px) {
+        .drawing text,
+        .drawing .label {
+          font-size: 19px;
+        }
+        .drawing .tiny {
+          font-size: 16px;
+        }
+        .drawing .minor {
+          display: none;
+        }
+        .controls,
+        .identity,
+        nav {
+          font-size: 11px;
+        }
+        .identity {
+          gap: 3px;
+        }
+        .identity svg {
+          width: 17px;
+        }
+        .controls {
+          gap: 2px;
+        }
+        .tools {
+          row-gap: 7px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main data-mode="mixed">
+      <header>
+        <div class="identity">
+          <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+            <path
+              d="M21 22h17v17H21zM21 42h17v17H21zM21 62h17v17H21zM21 82h17v17H21zM41 82h17v17H41zM61 82h17v17H61zM61 62h17v17H61zM61 42h17v17H61z"
+            />
+            <rect
+              x="62"
+              y="2"
+              width="17"
+              height="17"
+              rx="2.5"
+              transform="rotate(-12 71 10.5)"
+              fill="#7c5cff"
+            /></svg
+          >understudy.build <small>/ technical drawings</small>
+        </div>
+        <nav id="mode" aria-label="Figure backgrounds">
+          <button value="mixed" aria-pressed="true">Mixed</button
+          ><button value="paper" aria-pressed="false">Paper</button
+          ><button value="ink" aria-pressed="false">Ink</button>
+        </nav>
+      </header>
+      <svg style="position: absolute; width: 0; height: 0" aria-hidden="true">
+        <defs>
+          <marker
+            id="arrow"
+            markerWidth="7"
+            markerHeight="7"
+            refX="6"
+            refY="3.5"
+            orient="auto-start-reverse"
+            markerUnits="userSpaceOnUse"
+          >
+            <path
+              d="M0 0L6 3.5 0 7"
+              fill="none"
+              stroke="context-stroke"
+              stroke-width="1.2"
+            />
+          </marker>
+          <filter id="soft" x="-35%" y="-35%" width="170%" height="170%">
+            <feGaussianBlur stdDeviation="1.7" />
+          </filter>
+        </defs>
+      </svg>
+      <figure>
+        <div class="plate night">
+          <div class="tools">
+            <h2>Circular queue</h2>
+            <div class="controls" role="group" aria-label="Queue actions">
+              <button id="detail" aria-pressed="false">Detail</button
+              ><button id="dequeue" data-action>− Dequeue</button
+              ><button id="enqueue" data-action>+ Enqueue</button
+              ><button id="restart" aria-label="Reset queue">↺</button>
+            </div>
+          </div>
+          <svg
+            class="drawing"
+            viewBox="0 0 720 282"
+            id="wheel"
+            role="img"
+            aria-label="Eight queue slots, clockwise from zero."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 01</span><span id="queue-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="plate">
+          <div class="tools">
+            <h2>Hash collisions</h2>
+            <div id="keys" class="controls" role="group" aria-label="Key pair">
+              <button value="art" aria-pressed="true">art / rat</button
+              ><button value="dog" aria-pressed="false">dog / god</button>
+            </div>
+          </div>
+          <svg
+            class="drawing"
+            id="buckets"
+            viewBox="0 0 720 300"
+            role="img"
+            aria-label="Two keys share one bucket in an array of 64."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 02</span><span id="hash-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="plate night">
+          <div class="tools">
+            <h2>Payment paths</h2>
+            <div id="routes" class="controls" role="group" aria-label="Trace a payment">
+              <button value="0" aria-pressed="false">Paid</button
+              ><button value="1" aria-pressed="false">Cancel</button
+              ><button value="2" aria-pressed="true">Redirect</button>
+            </div>
+          </div>
+          <svg
+            class="drawing"
+            id="states"
+            viewBox="0 0 720 270"
+            role="img"
+            aria-label="Pay enters paying. A challenge enters confirming. Both states can return to idle on payment, failure or cancellation. Redirecting returns to idle after three seconds."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 03</span
+          ><span id="payment-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="plate">
+          <div class="tools">
+            <h2>One frame, five mip levels</h2>
+            <div class="controls" id="mip" role="group" aria-label="Mip level">
+              <button value="0" aria-pressed="false">0</button
+              ><button value="1" aria-pressed="true">1</button
+              ><button value="2" aria-pressed="false">2</button
+              ><button value="3" aria-pressed="false">3</button
+              ><button value="4" aria-pressed="false">4</button
+              ><button value="5" aria-pressed="false">5</button>
+            </div>
+          </div>
+          <svg
+            class="drawing"
+            id="pyramid"
+            viewBox="0 0 720 315"
+            role="img"
+            aria-label="An exploded view of the source frame and five progressively smaller textures."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 04</span><span id="mip-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="plate night">
+          <div class="tools">
+            <h2>Sampling a blur disc</h2>
+            <label class="controls"
+              >Radius<input
+                aria-label="Blur radius in pixels"
+                type="range"
+                min="0"
+                max="18"
+                step=".1"
+                value="15"
+                id="radius"
+            /></label>
+          </div>
+          <svg
+            class="drawing"
+            id="vogel"
+            viewBox="0 0 720 296"
+            role="img"
+            aria-label="The golden angle separates consecutive sample points in a circular blur pattern."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 05</span
+          ><span id="sample-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="plate">
+          <div class="tools">
+            <h2>Tracking a runway walk</h2>
+            <div
+              class="controls"
+              id="tracking"
+              role="group"
+              aria-label="Detection review"
+            >
+              <button value="raw" aria-pressed="true">Detector</button
+              ><button value="fix" aria-pressed="false">Reviewed</button>
+            </div>
+          </div>
+          <svg
+            class="drawing"
+            id="plot"
+            viewBox="0 0 720 263"
+            role="img"
+            aria-label="Horizontal position of the selected person and of the smoothed camera center from frames 41 to 56."
+          ></svg>
+        </div>
+        <figcaption>
+          <span class="num">fig. 06</span
+          ><span id="tracking-note" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <details>
+        <summary>Drawing notes and sources</summary>
+        <p>
+          In <em>Linear_01.mp4</em>, the curved scale at 00:19 and 00:44 suggests a dial
+          for a queue. The dimensioned plate at 00:28 gives the hash table a physical
+          address for every bucket. The wireframe at 00:36 separates layers. The
+          construction arcs at 00:09 and 00:55 trace movement around a center.
+        </p>
+        <p>
+          The eight slots in
+          <a href="https://understudy.build/blog/2020/the-queue">the queue</a> and the
+          keys in
+          <a href="https://understudy.build/blog/2020/the-hashtable">the hash table</a>
+          are worked examples. The grid lays out the array in row order. The
+          <a href="https://understudy.build/blog/2026/implicit-state-machines"
+            >payment diagram</a
+          >
+          groups events with the same destination. The solid line follows one example at a
+          time.
+        </p>
+        <p>
+          The
+          <a
+            href="https://understudy.build/blog/2026/filming-software-with-a-320-fps-gpu-studio"
+            >studio post</a
+          >
+          supplies the mip dimensions and blur thresholds. The space between mip levels is
+          illustrative. The
+          <a href="https://understudy.build/blog/2026/runway-video-pipeline"
+            >runway chart</a
+          >
+          shows the last 16 of 56 frames in the Ami Paris Fall-Winter 2026 demo. It uses
+          the full sequence for smoothing with an 11-frame Gaussian kernel and σ = 1.5
+          frames.
+        </p>
+      </details>
+    </main>
+    <script>
+      const el = (id) => document.getElementById(id)
+      const series = (length, draw) => Array.from({ length }, (_, i) => draw(i)).join('')
+      const pair = (n) => String(n).padStart(2, '0')
+      const tau = 2 * Math.PI
+      const point = ([x, y], { angle, rx, ry = rx }) => [
+        x + rx * Math.cos(angle),
+        y + ry * Math.sin(angle),
+      ]
+      const line = (d, cls = '') => '<path d="' + d + '" class="' + cls + '"/>'
+      const words = ([x, y], { text, anchor = 'middle', style = '' }) =>
+        '<text x="' +
+        x +
+        '" y="' +
+        y +
+        '" class="' +
+        style +
+        '" text-anchor="' +
+        anchor +
+        '">' +
+        text +
+        '</text>'
+      const dot = ([x, y], { radius = 2, style = 'dot' } = {}) =>
+        '<circle cx="' + x + '" cy="' + y + '" r="' + radius + '" class="' + style + '"/>'
+      const section = ([x, y], size = 4) =>
+        line(
+          'M' +
+            (x - size) +
+            ' ' +
+            y +
+            'h' +
+            2 * size +
+            'M' +
+            x +
+            ' ' +
+            (y - size) +
+            'v' +
+            2 * size,
+          'fine',
+        )
+      const measure = (start, end) =>
+        '<path d="M' +
+        start +
+        'L' +
+        end +
+        '" marker-start="url(#arrow)" marker-end="url(#arrow)"/>'
+      function choose(group, draw) {
+        const buttons = el(group).querySelectorAll('button')
+        for (const button of buttons)
+          button.onclick = () => {
+            for (const other of buttons)
+              other.setAttribute('aria-pressed', String(other === button))
+            draw(button.value)
+          }
+        draw(el(group).querySelector('[aria-pressed=true]').value)
+      }
+      choose('mode', (value) => (document.querySelector('main').dataset.mode = value))
+      // Look at the near edge of a large dial. The reading direction is clockwise,
+      // so slot zero sits to the left of seven as the rim passes the viewer.
+      function rim() {
+        const center = [360, -148]
+        const at = (slot, r) =>
+          point(center, { angle: tau * (0.25 + (slot + 0.5) / 8), rx: r, ry: r * 0.49 })
+        const arc = (r, options = {}) => {
+          const { offset = 0, style = 'fine' } = options
+          return (
+            '<ellipse cx="360" cy="' +
+            (center[1] + offset) +
+            '" rx="' +
+            r +
+            '" ry="' +
+            r * 0.49 +
+            '" class="' +
+            style +
+            '"/>'
+          )
+        }
+        let drawing =
+          '<defs><linearGradient id="depth"><stop stop-color="white"/><stop offset=".29" stop-color="black"/><stop offset=".71" stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient><mask id="edges"><rect width="720" height="282" fill="url(#depth)"/></mask><mask id="middle"><rect width="720" height="282" fill="white"/><rect width="720" height="282" mask="url(#edges)" fill="black"/></mask></defs>'
+        let metal =
+          arc(349) +
+          arc(359) +
+          arc(513) +
+          arc(521) +
+          arc(644) +
+          arc(648) +
+          arc(700) +
+          arc(836, { style: 'guide' })
+        metal += series(6, (i) => arc(700, { offset: 3 + i * 2, style: 'guide' }))
+        metal += series(480, (i) =>
+          line(
+            'M' +
+              at(i / 60, 540) +
+              'L' +
+              at(i / 60, i % 30 === 0 ? 629 : i % 5 === 0 ? 592 : 562),
+            i % 30 === 0 ? 'lit' : i % 5 === 0 ? '' : 'fine',
+          ),
+        )
+        metal += series(8, (i) =>
+          line('M' + at(i - 0.5, 358) + 'L' + at(i - 0.5, 513), 'fine'),
+        )
+        metal += line('M' + at(-0.5, 351) + 'L' + at(-0.5, 668), 'lit')
+        metal += line('M360 168L350 185H370Z', 'dot')
+        const lettering = series(2, (i) => {
+          const slot = i ? 0 : 7
+          const c = at(i - 1, 434)
+          const occupied = (slot - (head % 8) + 8) % 8 < tail - head
+          return (
+            '<g transform="translate(' +
+            c +
+            ') rotate(' +
+            (i ? -11.5 : 11.5) +
+            ')">' +
+            words([0, 4], { text: pair(i ? 0 : 7), style: 'read' }) +
+            words([0, 27], { text: occupied ? 'USED' : 'FREE', style: 'tiny' }) +
+            '</g>'
+          )
+        })
+        drawing +=
+          '<g mask="url(#middle)">' +
+          metal +
+          '</g><g filter="url(#soft)" mask="url(#edges)">' +
+          metal +
+          '</g>' +
+          lettering
+        drawing +=
+          '<path d="M470 213Q360 228 250 213" marker-end="url(#arrow)"/>' +
+          words([360, 250], { text: '(07 + 1) mod 8 = 00', style: 'label' })
+        return drawing
+      }
+      let head = 5
+      let tail = 10
+      function queue() {
+        const count = tail - head
+        const front = head % 8,
+          next = tail % 8
+        const pos = (i, r) =>
+          point([360, 136], { angle: tau * (i / 8 - 0.25), rx: r, ry: r * 0.515 })
+        const ring = (r, { offset = 0, style = 'fine' } = {}) =>
+          '<ellipse cx="360" cy="' +
+          (136 + offset) +
+          '" rx="' +
+          r +
+          '" ry="' +
+          r * 0.515 +
+          '" class="' +
+          style +
+          '"/>'
+        function sector(i) {
+          const occupied = (i - front + 8) % 8 < count
+          const p = i - 0.45,
+            q = i + 0.45
+          return (
+            '<path d="M' +
+            pos(p, 161) +
+            'A161 82.915 0 0 1 ' +
+            pos(q, 161) +
+            'L' +
+            pos(q, 89) +
+            'A89 45.835 0 0 0 ' +
+            pos(p, 89) +
+            'Z" stroke="var(--' +
+            (occupied ? 'mid' : 'construction') +
+            ')" fill="var(--pen)" fill-opacity="' +
+            (occupied ? 0.075 : 0) +
+            '"/>' +
+            words(pos(i, 126), {
+              text: pair(i),
+              style: occupied ? 'label' : 'tiny',
+            }).replace('y="', 'dy="5" y="') +
+            (occupied ? dot(pos(i, 149), { radius: 2.4 }) : '')
+          )
+        }
+        const pointer = (i, r) =>
+          line(
+            'M' +
+              pos(i, r) +
+              'L' +
+              pos(i - 0.06, r + 12) +
+              'L' +
+              pos(i + 0.06, r + 12) +
+              'Z',
+            'dot',
+          )
+        const exit = pos(front, 165),
+          entry = pos(next, 165)
+        const tick = series(160, (i) =>
+          line(
+            'M' +
+              pos(i / 20, 179) +
+              'L' +
+              pos(i / 20, i % 20 === 0 ? 201 : i % 5 === 0 ? 194 : 186),
+            i % 20 === 0 ? '' : i % 5 === 0 ? 'fine' : 'guide',
+          ),
+        )
+        const address = (i, role) => {
+          const target = role === 'Read' ? exit : entry
+          const left = target[0] < 360 || (target[0] === 360 && role === 'Read')
+          const x = left ? 30 : 690,
+            y = 26 + 54 * Math.min(i, 8 - i)
+          const anchor = left ? 'start' : 'end'
+          return (
+            words([x, y - 8], { text: role.toUpperCase(), anchor, style: 'tiny' }) +
+            words([x, y + 24], { text: pair(i), anchor, style: 'read' }) +
+            line('M' + [x, y] + 'H' + (left ? 125 : 595) + 'L' + target, 'fine') +
+            dot(target) +
+            pointer(i, 164)
+          )
+        }
+        let content =
+          ring(303, { style: 'guide hidden-line' }) +
+          ring(383, { style: 'guide' }) +
+          line('M0 136H720M360 0V282', 'construction')
+        content += series(8, (i) =>
+          line('M' + pos(i - 0.5, 68) + 'L' + pos(i - 0.5, 275), 'construction'),
+        )
+        content +=
+          ring(215, { offset: 10, style: 'guide' }) +
+          ring(215, { offset: 5, style: 'fine' }) +
+          ring(215, { style: '' }) +
+          ring(210) +
+          ring(172) +
+          ring(83) +
+          ring(75, { style: 'guide hidden-line' }) +
+          tick
+        content += series(8, sector)
+        content +=
+          words([360, 136], { text: count + ' / 8', style: 'read copy' }) +
+          words([360, 156], { text: 'USED', style: 'tiny copy' })
+        if (count) content += address(front, 'Read')
+        if (count < 8) content += address(next, 'Write')
+        content +=
+          line('M272 24Q360 4 448 24', 'fine') +
+          '<path d="M441 19L449 24L440 26" class="dot"/>'
+        const close = el('detail').getAttribute('aria-pressed') === 'true'
+        el('wheel').innerHTML = close ? rim() : content
+        el('wheel').setAttribute(
+          'aria-label',
+          (close ? 'Close-up of the boundary from slot seven to slot zero. ' : '') +
+            count +
+            ' occupied slots.' +
+            (count ? ' Next read at ' + front + '.' : '') +
+            (count < 8 ? ' Next write at ' + next + '.' : ''),
+        )
+        el('enqueue').disabled = count === 8
+        el('dequeue').disabled = count === 0
+        el('queue-note').textContent =
+          count === 8
+            ? 'All eight slots are full. Dequeue the oldest item to free slot ' +
+              pair(front) +
+              '.'
+            : count === 0
+              ? 'The queue is empty. The next item goes into slot ' + pair(next) + '.'
+              : 'Read the oldest item at ' +
+                pair(front) +
+                '. The next write goes to ' +
+                pair(next) +
+                '. Both pointers wrap from 07 to 00.'
+      }
+      el('detail').onclick = () => {
+        const button = el('detail')
+        const close = button.getAttribute('aria-pressed') !== 'true'
+        button.setAttribute('aria-pressed', String(close))
+        button.textContent = close ? 'Overview' : 'Detail'
+        queue()
+      }
+      el('enqueue').onclick = () => {
+        tail++
+        queue()
+      }
+      el('dequeue').onclick = () => {
+        head++
+        queue()
+      }
+      el('restart').onclick = () => {
+        head = 5
+        tail = 10
+        queue()
+      }
+      queue()
+      choose('keys', (first) => {
+        const second = first === 'art' ? 'rat' : 'god'
+        const sum = [...first].reduce((n, c) => n + c.charCodeAt(0), 0)
+        const index = (3 * sum) % 64
+        const cell = (i) => [239 + (i % 8) * 23, 67 + Math.floor(i / 8) * 23]
+        const [x, y] = cell(index)
+        let d = line('M319.5 0V300M0 147.5H720', 'construction')
+        d +=
+          '<rect x="203" y="31" width="233" height="233" rx="32"/><rect x="221" y="49" width="197" height="197" rx="14" class="fine"/>'
+        d += series(8, (i) =>
+          line('M' + (239 + i * 23) + ' 45V250M216 ' + (67 + i * 23) + 'H423', 'guide'),
+        )
+        d += series(64, (i) =>
+          dot(cell(i), { radius: 6.8, style: i === index ? 'dot' : 'solid' }),
+        )
+        d += line('M203 53V11M436 53V11M229 31H167M229 264H167', 'fine')
+        d +=
+          measure([203, 16], [436, 16]) +
+          words([319, 20], { text: '8 columns', style: 'copy' })
+        d +=
+          measure([177, 31], [177, 264]) +
+          '<g transform="translate(177 147) rotate(-90)">' +
+          words([0, 5], { text: '8 rows', style: 'copy' }) +
+          '</g>'
+        d +=
+          words([27, 83], { text: 'INPUT', style: 'tiny', anchor: 'start' }) +
+          words([27, 115], { text: first, style: 'read', anchor: 'start' }) +
+          words([27, 145], { text: second, style: 'read', anchor: 'start' })
+        d +=
+          line('M27 161H135', 'fine') +
+          words([27, 183], { text: sum + ' × 3', anchor: 'start' }) +
+          words([27, 206], { text: 'mod 64', anchor: 'start' }) +
+          words([27, 230], { text: '= ' + index, anchor: 'start', style: 'label' })
+        d +=
+          dot([x, y], { radius: 10.5, style: '' }) +
+          line('M' + [x + 9, y - 6] + 'L463 ' + (y - 42) + 'H493L527 102', 'fine')
+        d +=
+          '<circle cx="592" cy="148" r="80" class="solid"/><circle cx="592" cy="148" r="89" class="fine hidden-line"/>'
+        d +=
+          words([592, 39], { text: 'BUCKET ' + pair(index), style: 'label' }) +
+          line('M523 148H661', 'fine')
+        d +=
+          words([592, 126], { text: '[0]  ' + first, style: 'label' }) +
+          words([592, 180], { text: '[1]  ' + second, style: 'label' })
+        d +=
+          words([592, 265], { text: '2 entries' }) +
+          words([319, 289], { text: '00 – 63  /  ROW ORDER', style: 'tiny minor' })
+        el('buckets').innerHTML = d
+        el('hash-note').textContent =
+          '“' +
+          first +
+          '” and “' +
+          second +
+          '” have the same character sum. Lookup checks each key in bucket ' +
+          index +
+          '.'
+      })
+      choose('routes', (value) => {
+        const selected = Number(value)
+        const titles = ['idle', 'paying', 'confirming', 'redirecting']
+        const steps = ['pay', 'challenge', 'redirect']
+        const x = (i) => 84 + 184 * i
+        let d = line('M0 133H720', 'construction')
+        d += series(
+          4,
+          (i) =>
+            line('M' + x(i) + ' 18V248', 'construction') +
+            dot([x(i), 133], { radius: 35, style: 'guide hidden-line' }),
+        )
+        const arcs = [
+          'M268 111C268 50 84 50 84 111',
+          'M452 155C452 281 84 281 84 155',
+          'M636 109C636 -19 40 -21 62 126',
+        ]
+        const returns = ['paid, fail, cancel', 'paid, fail, cancel', 'after 3 s']
+        const positions = [
+          [200, 72],
+          [268, 249],
+          [411, 19],
+        ]
+        for (const i of [2, 0, 1]) {
+          const active = i === selected
+          d +=
+            '<path d="' +
+            arcs[i] +
+            '" marker-end="url(#arrow)" class="' +
+            (active ? 'lit' : 'fine hidden-line') +
+            '"/>'
+          const text = active ? ['paid', 'cancel', 'after 3 s'][i] : returns[i]
+          d += words(positions[i], { text, style: active ? 'label copy' : 'copy' })
+        }
+        d += series(3, (i) => {
+          const active = i <= selected
+          return (
+            '<path d="M' +
+            (x(i) + 23) +
+            ' 133h138" marker-end="url(#arrow)" class="' +
+            (active ? 'lit' : 'fine') +
+            '"/>' +
+            words([x(i) + 92, 120], { text: steps[i], style: 'copy' })
+          )
+        })
+        d += series(4, (i) => {
+          const active = i <= selected + 1
+          const c = [x(i), 133]
+          return (
+            dot(c, { radius: 21, style: 'solid' }) +
+            dot(c, { radius: 15, style: active ? '' : 'guide' }) +
+            (active ? dot(c, { radius: 6 }) : section(c)) +
+            words([x(i), 184], { text: titles[i], style: 'label copy' })
+          )
+        })
+        el('states').innerHTML = d
+        el('payment-note').textContent = [
+          'A successful payment goes straight back to idle.',
+          'Cancelling the challenge returns to idle without emitting a payment result.',
+          'A challenge can lead to a redirect. The machine returns to idle three seconds later.',
+        ][selected]
+      })
+      // Orthographic projection. Each texture occupies its actual fraction of the source plane.
+      choose('mip', (value) => {
+        const level = Number(value)
+        const sizes = Array.from({ length: 6 }, (_, i) => [1920 >> i, 1080 >> i])
+        const [w, h] = sizes[level]
+        const corners = (i) => {
+          const [width, height] = sizes[i]
+          const u = width / 1920,
+            v = height / 1080
+          const y = [222, 152, 102, 65, 37, 14][i]
+          return [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ].map(([a, b]) => [310 + 126 * a * u + 71 * b * v, y - 37 * a * u + 31 * b * v])
+        }
+        let d = line('M310 0V314M0 313L720 102M0 87L514 312', 'construction')
+        d += series(4, (k) =>
+          line(
+            'M' + series(6, (i) => (i ? 'L' : '') + corners(i)[k]),
+            'fine hidden-line',
+          ),
+        )
+        for (let i = 0; i < 6; i++) {
+          const [a, b, c, e] = corners(i)
+          const [width, height] = sizes[i]
+          const selected = level === i
+          const proj =
+            'matrix(' +
+            [
+              (b[0] - a[0]) / 192,
+              (b[1] - a[1]) / 192,
+              (e[0] - a[0]) / 108,
+              (e[1] - a[1]) / 108,
+              ...a,
+            ].join(' ') +
+            ')'
+          d +=
+            '<path d="M' +
+            a +
+            'L' +
+            b +
+            'L' +
+            c +
+            'L' +
+            e +
+            'Z" fill="var(--paper)" fill-opacity=".92" class="' +
+            (selected ? 'lit' : 'fine') +
+            '"/>'
+          d += '<g transform="' + proj + '">'
+          if (selected) d += '<rect width="192" height="108" class="dot" opacity=".09"/>'
+          const divisions = Math.max(2, 32 >> i)
+          d += series(divisions - 1, (j) =>
+            line('M' + ((j + 1) * 192) / divisions + ' 0v108', 'guide'),
+          )
+          d += series(Math.ceil((divisions * 9) / 16) - 1, (j) =>
+            line('M0 ' + ((j + 1) * 192) / divisions + 'h192', 'guide'),
+          )
+          d += line('M0 0L192 108M0 108L192 0', 'fine hidden-line') + '</g>'
+          const end = [259, 193, 142, 99, 59, 19][i]
+          d +=
+            line('M' + c + 'L530 ' + end + 'H553', selected ? '' : 'fine') +
+            dot(c, { radius: selected ? 3 : 1.75 })
+          d += words([563, end + 4], {
+            text: 'L' + i,
+            anchor: 'start',
+            style: selected ? 'label' : 'tiny',
+          })
+          d += words([696, end + 4], {
+            text: width + '×' + height,
+            anchor: 'end',
+            style: selected ? 'label' : 'tiny',
+          })
+        }
+        d += line('M101 12H310M101 222H113', 'guide') + measure([101, 12], [101, 222])
+        d +=
+          '<g transform="translate(101 117) rotate(-90)">' +
+          words([0, 5], { text: '1 dispatch', style: 'copy' }) +
+          '</g>'
+        d += section([310, 222], 5) + section([310, 14], 4)
+        d +=
+          words([22, 266], { text: 'LEVEL ' + level, style: 'tiny', anchor: 'start' }) +
+          words([22, 292], {
+            text: (w * h).toLocaleString('en-US') + ' px',
+            style: 'label',
+            anchor: 'start',
+          })
+        el('pyramid').innerHTML = d
+        el('mip-note').textContent = level
+          ? 'Level ' +
+            level +
+            ' holds ' +
+            (w * h).toLocaleString('en-US') +
+            ' pixels. Each step halves both dimensions and rounds down.'
+          : 'One GPU dispatch builds five smaller textures from the 1,920 × 1,080 source frame.'
+      })
+      function sample() {
+        const r = el('radius').valueAsNumber
+        const n = r <= 0.7 ? 0 : r < 4.5 ? 12 : r < 14 ? 20 : 28
+        const center = [360, 145]
+        const edge = 7 * r
+        const golden = Math.PI * (3 - Math.sqrt(5))
+        const polar = (angle, rx) => point(center, { angle, rx })
+        const sampleAt = (i) => polar(i * golden, edge * Math.sqrt((i - 0.5) / n))
+        let d = '<g transform="rotate(-16 360 145)">'
+        d += line('M-80 145H800M360 -80V410', 'construction')
+        d += series(
+          3,
+          (i) =>
+            '<ellipse cx="360" cy="145" rx="' +
+            [244, 329, 452][i] +
+            '" ry="' +
+            [78, 113, 179][i] +
+            '" transform="rotate(' +
+            [0, 26, -8][i] +
+            ' 360 145)" class="guide hidden-line"/>',
+        )
+        d += '</g>'
+        d +=
+          line('M234 19H486V271H234Z', 'guide') +
+          dot(center, { radius: 126, style: 'fine' })
+        d += series(120, (i) =>
+          line(
+            'M' +
+              polar((i * tau) / 120, 130) +
+              'L' +
+              polar((i * tau) / 120, i % 10 === 0 ? 139 : 133),
+            i % 10 === 0 ? 'fine' : 'guide',
+          ),
+        )
+        d += series(3, (i) =>
+          dot(center, { radius: [0.7, 4.5, 14][i] * 7, style: 'guide hidden-line' }),
+        )
+        d += dot(center, { radius: edge, style: '' }) + section(center, 8)
+        if (n) {
+          const a = sampleAt(n - 1),
+            b = sampleAt(n)
+          const angle = (n - 1) * golden
+          d += line('M' + a + 'L' + center + 'L' + b, 'fine')
+          d +=
+            '<path d="M' +
+            polar(angle, edge * 0.39) +
+            'A' +
+            [edge * 0.39, edge * 0.39] +
+            ' 0 0 1 ' +
+            polar(n * golden, edge * 0.39) +
+            '" marker-end="url(#arrow)"/>'
+          d += series(n, (i) => dot(sampleAt(i + 1), { radius: i === n - 1 ? 4 : 2.6 }))
+          d += dot(b, { radius: 7.8, style: '' })
+          d += line('M' + b + 'L536 66H688', 'fine')
+          d += words([688, 56], {
+            text: 'SAMPLE ' + pair(n),
+            style: 'label',
+            anchor: 'end',
+          })
+        }
+        d += line('M32 79H164L' + polar(-2.65, edge), 'fine') + dot(polar(-2.65, edge))
+        d +=
+          words([32, 68], { text: 'RADIUS', style: 'tiny', anchor: 'start' }) +
+          words([32, 106], {
+            text: r.toFixed(1) + ' px',
+            style: 'read copy',
+            anchor: 'start',
+          })
+        d +=
+          words([32, 203], { text: 'SAMPLES', style: 'tiny', anchor: 'start' }) +
+          words([32, 233], { text: pair(n), style: 'read copy', anchor: 'start' })
+        if (n)
+          d +=
+            words([688, 202], { text: 'ANGLE STEP', style: 'tiny', anchor: 'end' }) +
+            words([688, 231], { text: '137.51°', style: 'read copy', anchor: 'end' })
+        el('vogel').innerHTML = d
+        el('sample-note').textContent = n
+          ? 'The shader takes ' +
+            n +
+            ' samples. Each turn advances by the golden angle, spreading reads across the disc.'
+          : 'The radius is at most 0.70 px. The shader keeps the sharp pixel and skips all samples.'
+      }
+      el('radius').oninput = sample
+      sample()
+      // Bounded subject centers from the post's 56-frame camera demo.
+      const detections = [
+        321.5, 321, 320.5, 318, 316.5, 317, 314.5, 313, 314.5, 315, 319, 318, 319.5,
+        319.5, 318.5, 319.5, 319.5, 317, 315.5, 312.5, 317.5, 313, 317, 318.5, 320, 320,
+        320, 320.5, 323, 322.5, 322, 318.5, 321.5, 322.5, 318, 319, 322, 324, 332, 327.5,
+        331.5, 344.5, 336, 341, 343.5, 347.5, 344, 351, 358, 362.5, 370, 102, 401.5,
+        112.5, 411.5, 402,
+      ]
+      function smooth(data) {
+        return data.map((_, i) => {
+          let sum = 0,
+            total = 0
+          for (let j = Math.max(0, i - 5); j <= Math.min(data.length - 1, i + 5); j++) {
+            const weight = Math.exp(-0.5 * ((i - j) / 1.5) ** 2)
+            sum += data[j] * weight
+            total += weight
+          }
+          return sum / total
+        })
+      }
+      choose('tracking', (mode) => {
+        const reviewed = mode === 'fix'
+        const data = [...detections]
+        if (reviewed) {
+          data[51] = 380.5
+          data[53] = 411
+        }
+        const path = smooth(data)
+        const x = (i) => 72 + (i - 40) * 40
+        const y = (v) => 207 - (v - 100) * 0.51
+        let d =
+          words([72, 18], { text: 'CENTER X  /  PX', style: 'tiny', anchor: 'start' }) +
+          words([672, 250], { text: 'FRAME', style: 'tiny', anchor: 'end' })
+        d += series(4, (i) => {
+          const v = 100 * (i + 1)
+          return (
+            words([59, y(v) + 5], { text: v, anchor: 'end' }) +
+            line('M72 ' + y(v) + 'H688', 'guide hidden-line')
+          )
+        })
+        d += series(16, (i) => {
+          const ix = i + 40
+          const special = ix === 51 || ix === 53
+          return (
+            line('M' + x(ix) + ' 30V216', special ? 'fine hidden-line' : 'guide') +
+            words([x(ix), 231], { text: ix + 1, style: special ? 'label' : 'tiny' })
+          )
+        })
+        d += line(
+          'M' +
+            data
+              .slice(40)
+              .map((v, i) => [x(40 + i), y(v)])
+              .join('L'),
+          'fine hidden-line',
+        )
+        d += line(
+          'M' +
+            path
+              .slice(40)
+              .map((v, i) => [x(40 + i), y(v)])
+              .join('L'),
+          'lit',
+        )
+        d += series(16, (i) =>
+          dot([x(i + 40), y(data[i + 40])], { radius: 3.3, style: 'solid' }),
+        )
+        d +=
+          line('M216 17H246', 'fine hidden-line') +
+          dot([231, 17], { radius: 3, style: 'solid' }) +
+          words([255, 21], { text: 'Selected person', anchor: 'start' })
+        d +=
+          line('M495 17H525', 'lit') +
+          words([534, 21], { text: 'Camera', anchor: 'start' })
+        for (const i of [51, 53]) d += dot([x(i), y(data[i])], { radius: 7.5, style: '' })
+        const px = Math.round(path[51])
+        d +=
+          line('M' + [x(51), y(path[51])] + 'L425 147H284', 'fine') +
+          dot([x(51), y(path[51])], { radius: 3.5 })
+        d +=
+          words([284, 139], { text: 'Frame 52', style: 'tiny', anchor: 'start' }) +
+          words([284, 173], { text: px + ' px', style: 'read', anchor: 'start' })
+        el('plot').innerHTML = d
+        el('tracking-note').textContent = reviewed
+          ? 'After review, the camera centers on x = ' +
+            px +
+            ' px at frame 52. Only the selections at 52 and 54 changed.'
+          : 'The detector picked a spectator twice. Even after smoothing, the camera veers left to x = ' +
+            px +
+            ' px at frame 52.'
+      })
+    </script>
+  </body>
+</html>
