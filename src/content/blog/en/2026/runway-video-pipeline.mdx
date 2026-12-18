@@ -55,7 +55,7 @@ k-means (`k = 10`), compared each cluster against 26 hand-picked wide-shot refer
 and relaxed its thresholds recursively until between 15% and 60% of the show's timestamps
 survived.
 
-That approach hit a structural snag on real broadcasts. When one model exits and the next
+That broke down on real broadcasts. When one model exits and the next
 model enters under the same fixed runway camera, the background dominates the embedding
 and frame-to-frame similarity stays high. When the show's editor cuts mid-look to a
 two-second shoe close-up or the audience, similarity drops sharply and splits one look
@@ -223,7 +223,7 @@ I ran the pipeline locally on my laptop. When detections came back clean, proces
 look took a few seconds; when a crowded walk or B-roll cut needed manual labeling and
 frame cleanup, it stretched to a few minutes.
 
-Three shortcuts stayed in the MVP:
+I left three shortcuts in the MVP:
 
 - Every frame is uploaded to S3 twice as a JPEG (landscape and portrait) and downloaded
   back through the CDN before re-encoding. A 20-second look at 25 fps means 500 frames
@@ -236,13 +236,13 @@ Three shortcuts stayed in the MVP:
   continuity check (picking the box closest to the previous frame's center) would
   eliminate jumps like frames 52 and 54 before a person ever opens the back office.
 
-This was the first machine learning pipeline I built end-to-end. The object detector and
-embedding models got most of my attention going in, yet the piece that made the output
-feel right was thirty lines of Gaussian smoothing paired with a quick UI to fix the
-frames the model missed.
+This was the first machine learning pipeline I built end-to-end. I spent most of my time
+upfront worrying about the object detector and embedding models, and the part that made
+the clips watchable ended up being thirty lines of Gaussian smoothing and a tiny UI to fix
+the frames YOLO got wrong.
 
 The pipeline reached a working MVP on November 2, 2024 (`"landscape to portrait video
-processing mvp done"`), and a week later, on November 9, I stopped working on
-clothesgeek. Building custom pipelines before validating demand is a great way to level
-up as an engineer and a rough way to run a solo startup. If I ever start another one,
-demand validation comes first.
+processing mvp done"`), and seven days later, on November 9, I shut clothesgeek down.
+Spending three and a half weeks on a custom ML video pipeline before checking whether
+anyone wanted the product was fun engineering and terrible startup judgment. Next time,
+I'll check demand first.

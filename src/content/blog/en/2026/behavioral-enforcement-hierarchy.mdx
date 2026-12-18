@@ -10,9 +10,7 @@ locale: 'en'
 
 In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I argued that once coding agents write and check code well enough, shipping speed depends on how much of their work you trust without reading every line.
 
-That raises the practical question: how do you build that trust?
-
-Adding more rules to `AGENTS.md` hits a ceiling fast. Asking senior engineers to review harder moves the bottleneck back onto people. What works is moving each rule as early and as cheap as it can go, from human review up into checks and building blocks.
+Piling more rules into `AGENTS.md` stops working fast. Asking senior engineers to squint harder at diffs just puts the bottleneck right back on people. What helps is moving each rule as early and as cheap as it can go, from human review up into checks and shared building blocks.
 
 ```txt
 1. Foundations            prevents the mistake        built once
@@ -26,41 +24,41 @@ Adding more rules to `AGENTS.md` hits a ceiling fast. Asking senior engineers to
 
 ### Foundations
 
-The cheapest mistake is the one the codebase makes hard to write. Strong foundations put the right approach on the path of least resistance across the whole stack.
+Good building blocks prevent mistakes before anyone runs a check. When the right pattern is already packaged and easy to import, people and agents usually reach for it.
 
-On the frontend, that means design system components, reusable hooks, typed API SDKs, and shared HTTP mocks. On the backend, it means shared libraries for the problems every service hits: typed config and secrets loading, auth and tenant-scoped data access, structured logging, and HTTP or queue clients with safe timeouts and retries baked in. In a polyglot org, building those core libraries once per language against a shared conformance test suite keeps behavior identical across services instead of letting every repo (and every agent) invent its own dialect.
+On the frontend, that means design system components, reusable hooks, typed API SDKs, and shared HTTP mocks. On the backend, it means shared libraries for the boring things every service needs: typed config and secrets loading, auth and tenant-scoped data access, structured logging, and HTTP or queue clients with safe timeouts and retries baked in. In a polyglot org, writing those core libraries once per language against a shared conformance test suite keeps services behaving the same way instead of letting every repo (and every agent) invent its own dialect.
 
-The strongest foundations also span boundaries. When an upstream backend API changes in our stack, CI regenerates the typed SDK and opens a version bump PR in the frontend. The typechecker flags every breaking call site before anyone opens a diff. No prompt, lint rule, or reviewer had to remember that the response shape changed.
+Foundations can span repo boundaries too. When an upstream backend API changes in our stack, CI regenerates the typed SDK and opens a version bump PR in the frontend. The typechecker flags every breaking call site before anyone opens a diff, without a prompt, lint rule, or reviewer having to remember that the response shape changed.
 
 ### Deterministic checks
 
-Deterministic checks run in seconds on every change and block the merge in CI. This layer covers the compiler, custom lint rules, module-boundary checks, architecture tests, and automated tests.
+Deterministic checks run in seconds on every change and block merges in CI: the compiler, custom lint rules, module-boundary checks, architecture tests, and automated tests.
 
 A rule written in Markdown looks enforced until you test it. In one of our JVM services, `CLAUDE.md` stated that integration modules had to stay independent of each other and of the core domain layer. Only code review enforced that rule. A teammate moved it into an ArchUnit test that fails the build, and on its first run it flagged a violation that had already slipped past review.
 
 ### Context
 
-`AGENTS.md`, skills, and repo guides cost tokens, hold only when loaded into context, and drift as the codebase evolves.
+`AGENTS.md`, skills, and repo guides cost tokens, only work when loaded into context, and drift as the codebase changes.
 
-That makes context a weak place for prohibitions. Rules like "never import from `legacy/`" or "do not hard-code user-facing strings" belong in deterministic checks.
+That makes Markdown a poor place for hard rules. Prohibitions like "never import from `legacy/`" or "do not hard-code user-facing strings" belong in CI checks, where an agent cannot politely ignore them.
 
-Context still matters for a different job: recipes and navigation. Skills that explain how to scaffold a package, how we write tests at the seam, or which user flows to exercise help an agent pass CI on its first attempt instead of retrying five times against failing checks. Foundations and checks stop bad code from merging; good context gets the first PR close to right.
+Context works much better for recipes and navigation. Skills that explain how to scaffold a package, write tests at the seam, or exercise a user flow help an agent get close on the first try instead of bouncing off CI five times.
 
 ### Agentic verification
 
-Static checks verify types, imports, and isolated behavior, yet they miss plenty of real product bugs. For most features, something still has to boot the app and use it like a user.
+Static checks catch broken types, bad imports, and isolated logic bugs, and still miss plenty of real product bugs. For most features, something has to boot the app and click through it.
 
-This is where agentic verification sits between deterministic CI and human review. A repo-level verification skill tells the agent how to start the app, verify it is serving the build under test, drive the real user path, inspect the resulting state and side effects, and save evidence. Combined with [PR previews](/blog/2026/building-pr-previews-and-improving-dx-in-a-constrained-environment) and automated AI review, this layer costs tokens and a few minutes, yet catches runtime and UX issues before a human opens the pull request.
+Agentic verification sits between CI and human review. A repo-level verification skill tells the agent how to start the app, confirm it is serving the build under test, walk the user flow, inspect state and side effects, and save evidence. Paired with [PR previews](/blog/2026/building-pr-previews-and-improving-dx-in-a-constrained-environment) and automated AI review, it costs tokens and a few minutes, and catches runtime and layout issues before a human opens the pull request.
 
 ### Human review
 
-Human review costs hours of a team's scarcest resource. Once the four layers above carry the mechanical and behavioral load, human review shrinks to what checks cannot decide: product trade-offs, domain nuance, security-sensitive boundaries, and long-term coherence across the codebase.
+Human review is the slowest layer in the stack. Once the four layers above handle the mechanical checks, reviewers can spend their time on what a script cannot judge: product trade-offs, domain edge cases, security boundaries, and whether a change still fits the rest of the codebase.
 
-Human review also feeds the rest of the hierarchy. When a reviewer leaves the same mechanical comment twice, turn it into a check or a shared helper.
+Review also feeds the layers above it. When I catch myself leaving the same mechanical comment twice, that is usually a sign it belongs in a check or a shared helper.
 
 ## Triage order and ratchets
 
-When an agent breaks a convention or a bug slips through, the default reflex is to append a sentence to `AGENTS.md`. Triage the rule from top to bottom instead, starting from the cheapest layer that can enforce it:
+When an agent breaks a convention or a bug slips through, my first instinct is usually to add another stern sentence to `AGENTS.md`. Walking the hierarchy from top to bottom works better:
 
 ```mermaid
 flowchart TD
@@ -77,15 +75,15 @@ flowchart TD
     agent -->|No| rest["Keep in context recipe<br/>or human review"]
 ```
 
-In a mature codebase, the "existing code already breaks it" branch comes up constantly. Waiting to clean up hundreds of existing files before turning on a check leaves the rule stuck in Markdown and review forever.
+In a mature codebase, existing code almost always breaks any new rule you want to add. Waiting to clean up hundreds of files before turning on a check means the rule stays in Markdown forever.
 
-Put the check behind a ratchet instead: snapshot the current violations, fail CI if a PR adds a new one, and let existing usages pass until you migrate them. I wrote about how this worked for our [deprecation policy and module-graph scanner](/blog/2026/deprecation-policy). Once the ratchet blocks new violations in CI, the problem stops growing and cleanup turns into planned work that coding agents can run in batches.
+Ship the check behind a ratchet instead: snapshot the current violations, fail CI if a PR adds a new one, and let old usages sit until you migrate them. I wrote about how this worked for our [deprecation policy and module-graph scanner](/blog/2026/deprecation-policy). Once new violations fail CI, the pile stops growing and agents can burn down the old usages in planned batches.
 
-Auditing past PR review comments on a schedule catches what slips past individual reviews. Turn recurring mechanical comments into lint rules or tests, one repo at a time, and what senior reviewers enforced by hand becomes a check every agent runs automatically.
+Auditing past PR review comments on a schedule catches patterns no single review notices. Turning recurring mechanical comments into lint rules or tests, one repo at a time, takes work off senior reviewers and runs it on every PR automatically.
 
 ## The hierarchy in practice: an i18n migration
 
-We saw the hierarchy click on an internationalization migration for a large web app with thousands of hard-coded strings spread across dozens of packages. Once checks could decide "done" for each package, the scope scaled from a handful of target locales to dozens in a few weeks.
+The hierarchy clicked for us during an i18n migration on a large web app with thousands of hard-coded strings across dozens of packages. Once checks could reliably verify each package, we scaled from a handful of target locales to dozens in a few weeks.
 
 | Layer                | What we put in place                                                                                                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,19 +93,17 @@ We saw the hierarchy click on an internationalization migration for a large web 
 | Agentic verification | Automated visual QA across locales to catch layout overflow from long words (such as German) and RTL alignment or mirroring issues.               |
 | Human review         | Semantic review against the base locale, term consistency reports, and native-speaker QA before customers see a locale.                           |
 
-Two details made the checks reliable in practice:
+A couple of details kept the checks from going stale:
 
-- We refined the raw-string lint rule every time a migrated package hit a new edge case, so each fix applied to every package that followed.
-- Glossaries worked across two layers: in context they guided the agent's first pass, and as a deterministic check they blocked known mistranslations of UI terms like "disabled" before a human ever saw the diff.
+- Every time a migrated package hit a new edge case, we updated the raw-string lint rule so later packages got the fix too.
+- Glossaries did double duty: in context they guided the agent's first pass, and in CI they blocked known mistranslations of UI terms like "disabled" before a human saw the diff.
 
-The real payoff showed up after the bulk migration. Because CI blocks untranslated strings, every new feature ships translated by default. Any engineer's agent hits the lint error and adds the translations on its own, without anyone chasing teams who never heard of the i18n effort.
+The nice part came after the bulk migration finished. Because CI blocks raw strings, new features ship translated by default. Any engineer's agent hits the lint error and adds the translations itself, without anyone chasing down teams who never heard about the i18n project.
 
 ## When not to push a rule up
 
 Moving a rule up the hierarchy has a cost. Every deterministic check carries false positives and maintenance work, and a rigid abstraction that does not fit every caller creates friction of its own.
 
-When you force a fuzzy judgment call into a lint rule, agents rarely write better code. They waste turns working around the rule, reaching for disable comments, or distorting clean code to satisfy a check that missed the point.
+When you cram a fuzzy judgment call into a lint rule, agents do not write better code. They burn turns fighting the linter, reach for disable comments, or contort clean code just to get a green check.
 
-Promote constraints with sharp boundaries: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in recipes and human review until you can express them without exceptions. Knowing that boundary is what keeps the harness helping velocity instead of turning into red tape.
-
-Trust in an agent-heavy codebase comes from this slow, steady migration of rules upward. Every check that moves out of human review and into CI or a shared building block expands what you can merge without reading line by line, and keeps human attention on the decisions that need it.
+Push up rules with sharp edges: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in guides and human review until you can write them down without a pile of exceptions. Earning trust in an agent-heavy codebase is mostly just moving those clear-cut rules up one by one, and knowing when to stop.

@@ -1,6 +1,6 @@
 ---
 title: 'velocity = f(trust)'
-description: 'How fast a software engineering team can ship depends on the certainty of its enforcement layers.'
+description: 'Once coding agents write code fast, shipping speed comes down to how much of their work your checks let you trust.'
 publishedAt: '2026-12-05'
 categories:
   - 'Scaling Teams'
@@ -15,7 +15,7 @@ velocity = f(trust)    since Opus 5.5, Sep 2026
 velocity = f(intent)   next?
 ```
 
-Around one year ago, Anthropic released Opus 4.5 and software engineering shifted from writing code to verifying it. Ten months later, Opus 5.5 shifted the bottleneck again. Shipping speed now depends on how much certainty you have built into the [five-layer behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy):
+About a year ago, Opus 4.5 made writing code cheap and left reviewing it as the slow part. Ten months later, Opus 5.5 moved the bottleneck again. How fast a team ships now depends on how much of an agent's work you can trust without reading every line, which comes down to the [five-layer behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy):
 
 ```txt
 1. Foundations            prevents the mistake        built once
@@ -27,17 +27,13 @@ Around one year ago, Anthropic released Opus 4.5 and software engineering shifte
 
 ## velocity = f(verify)
 
-Opus 4.5 moved the bottleneck from writing code to reviewing it. Agents could produce working drafts fast, yet they still needed hand-holding and line-by-line human checks before anything could ship. Models improved steadily through the first half of 2026, making code generation cheaper while manual review stayed the ceiling.
+Opus 4.5 could produce working drafts fast, yet it still needed babysitting and line-by-line review before anything shipped. Models kept improving through the first half of 2026, so code generation got even cheaper while PR queues mostly just got longer.
 
 ## velocity = f(trust)
 
-With Opus 5.5, the bottleneck moved from manual inspection to the certainty of the enforcement around the agent. Every rule pushed up from human review into shared foundations, deterministic CI checks, or runtime verification removes a class of mistakes before a pull request ever reaches a reviewer.
+With Opus 5.5, writing reasonable code stopped being the slow part. What sets the pace now is how much our checks prove before a human opens the PR. Every rule moved out of human review into shared libraries, CI checks, or automated runtime checks wipes out a class of mistakes before a PR lands in someone's inbox.
 
-As those layers enforce more invariants with higher certainty, the need for deep line-by-line review drops progressively. Reviewers stop auditing mechanical rules by hand and focus on what checks cannot decide: product trade-offs, domain nuance, security-sensitive boundaries, and long-term coherence. Every rule promoted up the hierarchy speeds up the review process while keeping the bar high.
-
-The question for a given task shifts from "How thoroughly must I audit every line?" to "Which invariants do our checks already guarantee, and what still needs human judgment?"
-
-Reading code and investing in code quality matter more than ever, because strong architecture and strict checks are what make faster review safe. Freeing human review from routine mechanical checks also creates room for larger structural work that used to stay deferred, such as auditing and fixing the [implicit state machines](/blog/2026/implicit-state-machines) across a production app.
+The more those layers catch reliably, the less time reviewers spend hunting for missing translations, broken imports, or forgotten error states by eye. You still read code, and architecture still matters, mostly because strict checks only work on a codebase that makes sense. Spending less time on mechanical nits also frees up time for structural cleanups we used to put off forever, like auditing the [implicit state machines](/blog/2026/implicit-state-machines) scattered across a production app.
 
 ## velocity = f(intent), maybe?
 
@@ -48,4 +44,4 @@ intent = judgment × clarity
 
 We won't cross a clean line into this phase. It's a spectrum, and models won't escape the old tension between shipping today's feature and keeping a large system coherent over time. Still, at the past year's pace, they will get much better at it sooner than it feels today. When trust stops being the bottleneck, intent is all that's left.
 
-Right now, trust still is. For the full breakdown of how to build and triage each layer, see [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy).
+I'm not there yet. For how I try to build and triage the five layers today, see [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy).

@@ -36,11 +36,11 @@ newcomer could tell which component to use. The policy wouldn't add engineers, s
 
 I wrote the RFC with these goals:
 
-1. Agreeing that this was something we wanted to do something about.
-2. Enabling decision making by surfacing the problem with actual data about deprecated code: what it is and how much of it we have.
-3. Handling deprecated code as a project we could manage as an engineering organization, not something engineers had to deal with on their own while doing feature work.
-4. Having a single way to mark deprecated code, track it and prevent additional usages of it.
-5. Being in a position to report its evolution over time as part of other codebase health metrics to the engineering leadership if needed.
+1. Agree that deprecated code was a problem worth tracking.
+2. Surface real data on what was deprecated and how much of it we had.
+3. Treat cleanup as planned org work instead of leaving individual engineers to juggle it during feature delivery.
+4. Standardize one way to mark deprecated code, track it, and block new usages.
+5. Report progress over time alongside other codebase health metrics when leadership asked.
 
 Deprecated code got a JSDoc tag instead of a prefix, so that IDEs could flag it _(in 2024 we still used them heavily)_, plus some optional contextual metadata for tracking and reporting.
 
@@ -61,7 +61,7 @@ We also needed a way to enforce that policy and to generate data that made migra
 
 #### The static analysis tool
 
-In order to prevent additional usages of deprecated code, I had to be able to resolve all its consumers and track them correctly within the module graph. So a traditional ESLint rule wasn't going to be enough, since lint rules apply at the file level rather than to the entire module graph.
+To prevent additional usages of deprecated code, I had to be able to resolve all its consumers and track them correctly within the module graph. So a traditional ESLint rule wasn't going to be enough, since lint rules apply at the file level rather than to the entire module graph.
 
 This requirement led me to build our tool as a module-graph-oriented static analysis tool. It works in two phases:
 
@@ -138,7 +138,7 @@ flowchart TD
 
 ## What happened
 
-Deprecated code stopped spreading into new code by default. Importing a deprecated component fails CI, and engineers who really need to can override that failure by updating the snapshot. Over time, we kept deprecating code and progressively cleaning it up when we had the bandwidth.
+Deprecated code stopped spreading into new code by default. Importing a deprecated component fails CI, and engineers who need an exception can override that failure by updating the snapshot. Over time, we kept deprecating code and progressively cleaning it up when we had the bandwidth.
 
 <BarChart
   client:visible
@@ -188,7 +188,7 @@ So far, 93 deprecated entries, with 2,922 usages between them, were fully cleane
 | `renderWithStore`    |  137 | 2026-04-27 | 2026-05-01   |
 | `useLocalStorage`    |   96 | 2026-08-05 | 2026-08-10   |
 
-Velocity varies a lot. Tooling deprecations can be cleaned up very quickly once we've agreed to do it, since the production impact is null. On the other hand, cleaning up deprecated user-facing components in a ten-year-old codebase takes a bit more care and time.
+Cleanup speed varies a lot. Tooling deprecations go fast once we agree to remove them, since the production impact is zero. Replacing deprecated user-facing components in a ten-year-old codebase takes more care and time.
 
 <LineChart
   client:visible

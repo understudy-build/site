@@ -11,17 +11,17 @@ locale: 'en'
 
 import { StateMachineDemo } from '~/components'
 
-In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I mentioned using coding agents to tackle larger structural cleanups, starting with fixing the implicit state machines hiding inside a production app.
+In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I mentioned using coding agents for structural cleanups we kept putting off, starting with the implicit state machines hiding inside a production app.
 
-In November 2026, I audited a mature SaaS React codebase for lifecycles spread across booleans, nullable fields, `useEffect` chains, and `useRef` latches. The audit found roughly 110 implicit state machines. Around 40 of them had reachable wrong or stuck states: actions that fired duplicate requests, spinners that never stopped after an error, modals reopened by stale responses, and abandoned navigations firing later. Over four days, 24 pull requests replaced the worst of them.
+In November 2026, I audited a mature SaaS React codebase for lifecycles spread across booleans, nullable fields, `useEffect` chains, and `useRef` latches. The audit turned up roughly 110 implicit state machines. Around 40 of them had reachable broken or stuck states: actions that fired duplicate requests, spinners that never stopped after an error, modals reopened by stale responses, and abandoned navigations firing late. Over four days, 24 pull requests replaced the worst of them.
 
-Explicit tagged-union state machines, with declared transition graphs and structured side-effect channels, eliminate these impossible states. They also make UI workflows easier to read, extend, maintain, and verify.
+Modeling those flows as tagged-union state machines with explicit transitions and structured side effects catches those impossible states at compile time, and makes the component much easier to follow six months later.
 
 ## How implicit state machines fail
 
-Every time a React component models a multi-step lifecycle with independent booleans, it builds an implicit state machine whose legal states are only in the author's head. Four booleans (`isPaying`, `isConfirming`, `isRedirecting`, `isCancelled`) plus a nullable `error` create 16 flag combinations, multiplied by error states. Only four or five of those combinations make sense. The rest are bugs waiting for a slow network or a second click.
+Whenever a React component tracks a multi-step lifecycle with separate booleans, the legal states live only in whoever wrote it (and usually leave their head a week later). Four booleans (`isPaying`, `isConfirming`, `isRedirecting`, `isCancelled`) plus a nullable `error` create 16 flag combinations, multiplied by error states. Only four or five make sense; the rest wait quietly for slow Wi-Fi or an impatient double-click.
 
-Across the 40 broken lifecycles in the audit, the same four failure modes showed up again and again.
+Across the 40 broken lifecycles in the audit, the same four bugs kept showing up.
 
 | Failure mode             | Hidden state shape                                                      | Failure pattern                                                                                                                                                     | What an explicit machine prevents                                                                              |
 | ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ Across the 40 broken lifecycles in the audit, the same four failure modes showed
 | Invisible `useRef` latch | `isSubmittingRef`, `pendingNavRef`, `isDiscardingRef`                   | An unsaved-changes prompt navigated to an abandoned route or ran its post-save action after save failure; a reconnect flow hung when an error hit after modal close | Lifecycle steps live in rendered state instead of mutable refs invisible to React                              |
 | Stale async settlement   | Late promise resolves after cancel or newer edit                        | A routing picker showed a stale target when an earlier request finished; a first autosave cleared "Saving" while a second save was still in flight                  | Leaving a state aborts its `AbortSignal` and drops queued settlements from the old entry                       |
 
-Look at how innocent an unreset async flag looks in a settings toggle:
+An unreset async flag looks harmless in a settings toggle:
 
 ```tsx title="FeatureToggle.before.tsx"
 const [confirmVisible, setConfirmVisible] = useState(false)
@@ -52,11 +52,11 @@ Try the same failure modes live below: the left panel uses `useState` booleans, 
 
 <StateMachineDemo client:visible />
 
-## Why `useReducer` is a floor, and why I built `mini-fsm`
+## Why `useReducer` wasn't quite enough
 
-A plain `useReducer` over a TypeScript discriminated union is a strong baseline. Replacing three booleans with `idle | checking | confirming | saving` already cuts impossible states out of the render tree and costs zero dependencies.
+A plain `useReducer` over a TypeScript discriminated union gets you a long way. Swapping three booleans for `idle | checking | confirming | saving` cuts impossible states out of the render tree with zero dependencies.
 
-In a large, mature application, pure reducers stop short of the real work. Almost every broken lifecycle in our audit involved more than synchronous transitions:
+In a mature app, though, pure transitions are rarely the hard part. Almost every broken lifecycle in our audit also had async plumbing around it:
 
 - Requests that must abort when the user cancels, navigates away, or starts a newer attempt.
 - Late promises that still settle after a state change and must never overwrite newer state.
@@ -65,15 +65,15 @@ In a large, mature application, pure reducers stop short of the real work. Almos
 - Draft or checkout state persisted across reloads and hydrated cleanly under SSR.
 - Automated reachability checks that prove no state is unreachable or permanently stuck.
 
-With raw `useReducer`, every team rebuilds that plumbing inside `useEffect` and refs, which brings the same race conditions back under a new name.
+With raw `useReducer`, every team rewrites that plumbing in `useEffect` and refs, which invites the exact same race conditions right back in.
 
-[XState](https://xstate.js.org/) solves all of those problems with full statecharts (context, nested states, parallel regions, actors). It also weighs around 14 to 15 kB gzipped for the core (plus roughly 2.8 kB gzipped for `@xstate/react`) and sits between v5 and v6 beta. In our audit, none of the 110 flows needed nested hierarchies or parallel regions. They needed flat tagged unions with strict edges and clean effect lifecycles.
+[XState](https://xstate.js.org/) solves all of this with full statecharts (context, nested states, parallel regions, actors). It also weighs around 14 to 15 kB gzipped for the core (plus roughly 2.8 kB gzipped for `@xstate/react`) and sits between v5 and v6 beta. None of the 110 flows in our audit needed nested hierarchies or parallel regions; they just needed flat tagged unions with strict edges and clean effect lifecycles.
 
-So I started with a 0.5 kB tagged-union helper inside the app, pulled it out into a shared package, and iterated on it across those 24 pull requests. The open-source result is [`@understudy-build/mini-fsm`](https://github.com/understudy-build/mini-fsm) (v0.8.0): 4.9 kB minified (2.2 kB gzipped) for the core with zero runtime dependencies, 212 to 381 B gzipped per adapter (React, Vue, Solid 2, and Svelte 5), 0.5 kB gzipped for `/persist`, and 0.9 kB gzipped for `/verify`.
+So I started with a 0.5 kB tagged-union helper inside the app, which predictably outgrew its corner, moved into a shared package, and evolved across those 24 pull requests. The open-source result is [`@understudy-build/mini-fsm`](https://github.com/understudy-build/mini-fsm) (v0.8.0): 4.9 kB minified (2.2 kB gzipped) for the core with zero runtime dependencies, 212 to 381 B gzipped per adapter (React, Vue, Solid 2, and Svelte 5), 0.5 kB gzipped for `/persist`, and 0.9 kB gzipped for `/verify`.
 
 ## States, legal edges, and pure transitions
 
-In `mini-fsm`, there is no separate `context` bag, no nested states, and no parallel regions. All data lives on the tagged-union variant that owns it. If `invoice` only exists while a payment is in flight, `idle` does not carry `invoice?: string`.
+`mini-fsm` skips separate `context` bags, nested states, and parallel regions. All data lives on the variant that owns it. If `invoice` only exists while a payment is in flight, `idle` does not carry `invoice?: string`.
 
 ```mermaid
 stateDiagram-v2
@@ -195,7 +195,7 @@ export const paymentMachine = machine<{
 })
 ```
 
-Three design details carry most of the safety here:
+A few small constraints do most of the safety work here:
 
 - Every state declares its legal outgoing edges in `to`. TypeScript rejects a missing state, an unknown target, a self-edge in `to`, or any handler, `invoke.done`/`fail`, `after.to`, or scoped `on` branch that returns a tag outside `to`. If untyped code bypasses the typechecker at runtime, `machine.transition` throws `IllegalTransition`.
 - Shared handlers live in top-level `on` with a `from` list (`from: ['paying', 'confirming']`, or `'*'`). The handler receives `state` narrowed to those variants and checks the return tag against every listed state's `to` edges.
@@ -250,7 +250,7 @@ Early versions had one `enter` hook for ongoing effects and closure thunks passe
 2. Closure-based outputs (`emit(() => toast('Saved'))`) forced machines to be factory functions taking React callbacks, which broke module-constant machines and forced `useMemo` wrappers in components.
 3. Timers behaved differently depending on intent. A request timeout should survive same-tag progress updates, while an autosave debounce must reset on every keystroke.
 
-Splitting side effects into four distinct channels resolved all three tensions.
+Splitting side effects into four channels fixed all three.
 
 | Channel             | Models                                                                | Lifecycle and cancellation                                                                                                                                     | Replays on restore |
 | ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -275,7 +275,7 @@ flowchart LR
 
 Re-entrant `send` calls from listeners, `onOutput`, or `run` wait in a FIFO queue until the current step finishes. Before dequeuing any async settlement or timer firing, the actor checks whether the entry's `AbortSignal` or timer token is still live. If the machine already moved on, the stale work drops silently.
 
-The debounced autosave queue from the audit shows how `after.key`, `invoke.key`, and `abortOnUnsubscribe: false` combine without a single `useEffect` or promise-chain ref:
+The debounced autosave queue from the audit shows how `after.key`, `invoke.key`, and `abortOnUnsubscribe: false` combine without `useEffect` or promise-chain refs:
 
 ```ts title="autoSaveMachine.ts"
 import { machine } from '@understudy-build/mini-fsm'
@@ -379,7 +379,7 @@ const cartSlot = persist('cart', PersistedCart, { version: 1 })
 export const cart = actor(cartMachine, { slot: cartSlot, deps, onOutput })
 ```
 
-Four rules make resumability predictable:
+A few rules keep resume behavior from turning into guesswork:
 
 - The schema defines the persistence boundary on both load and save. Leaving a terminal state such as `paid` out of `PersistedCart` deletes the key automatically when the machine enters `paid` (without firing `onDiscard`), so the next visit starts fresh at `initial`.
 - Corrupt JSON, mismatched versions, or schema failures invoke `onDiscard` with a tagged reason (`load`, `json`, `version`, `invalid`, or `save`) and fall back to `initial`. Storage quota errors clear the key instead of throwing out of `send`.
@@ -418,15 +418,15 @@ Neither rule bans booleans or requires `useMachine`; both flag only the broken a
 
 ## Where explicit FSMs stop applying
 
-Requiring a finite state machine for every piece of state creates ceremony where simpler tools win. Even in our audit, several flagged flows were better fixed without a machine:
+Requiring a finite state machine for every piece of state adds boilerplate where simpler tools work better. Even in our audit, several flagged flows were better fixed without a machine:
 
 - Single-request flags and derived state. When a button only toggles loading during one request with no intermediate stages, resetting the flag in `finally` (or deriving status from a single-flight lock) is shorter and clearer than a machine.
 - Server cache state. Data fetching, background refetching, pagination, and cache invalidation belong in TanStack Query, SWR, or your framework's loader. Reserve FSMs for multi-step UI orchestration such as checkouts, wizards, autosave queues, and confirmation modals.
 - Continuous or high-frequency values. Scroll offsets, drag coordinates, audio scrubbers, and animation frames change continuously per tick. Model the discrete interaction phase (`idle | dragging | settling`) as a machine if needed, and keep the coordinates in plain state or refs.
-- Orthogonal and hierarchical statecharts. `mini-fsm`'s flat tagged-union model has no nested states or parallel regions by design. Four independent concurrent modes multiply into 16 flat union members, and deeply nested sub-workflows repeat transition rules across siblings. When a domain genuinely has parallel regions or state hierarchies, XState earns its 14 to 15 kB footprint.
+- Orthogonal and hierarchical statecharts. `mini-fsm`'s flat tagged-union model has no nested states or parallel regions by design. Four independent concurrent modes multiply into 16 flat union members, and deeply nested sub-workflows repeat transition rules across siblings. When a workflow needs parallel regions or state hierarchies, XState is worth the 14 to 15 kB.
 
 ## Model valid states first
 
-Implicit state machines do not announce themselves when you write the first boolean. They show up two years later when someone adds a retry path, a confirmation modal, or a cancel button, and one branch forgets to reset a flag or a ref.
+Nobody sets out to build a broken implicit state machine. You add one `isLoading` boolean, then a confirmation modal six months later, then a retry button a year after that, and one branch forgets to reset a flag or a ref.
 
-Representing lifecycles as explicit tagged unions turns those hidden combinations into compile errors, keeps side effects scoped to the state that owns them, and turns reachability into a two-millisecond test. Start with a discriminated union and `useReducer`; reach for a small machine library like `mini-fsm` once async cancellation, timers, one-shot outputs, or persistence enter the picture.
+Explicit tagged unions catch those combinations in the typechecker, tie side effects to the state that owns them, and let a two-millisecond test check reachability. Start with a discriminated union and `useReducer`; reach for something like `mini-fsm` once cancellation, timers, one-shot outputs, or persistence show up.

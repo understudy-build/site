@@ -9,7 +9,7 @@ locale: 'en'
 
 import { BarChart, LineChart } from '~/components/charts'
 
-Today, anyone at work can verify their agents' output in one click and run the app locally with one command. Building the tools was only half the work. The other half was distribution and UX, so anyone could ship a change without asking an engineer for help.
+Today, anyone at work can check their agents' output in one click and run the app locally with one command. Getting the redirect working was the straightforward part; the harder part was packaging and distribution so people outside engineering could use it without asking an engineer for help.
 
 For years, reviewing a frontend pull request at work meant pulling the branch and
 running it yourself.
@@ -47,22 +47,22 @@ had two options:
 
 The initial onboarding usually took about two hours for engineers. Non-technical
 contributors needed an engineer to drop their work and spend up to a couple of hours
-setting up their machine. We weren't happy about it, but other things always got
-prioritized instead. We also thought we would do it once we had resolved the legacy
-architectural reasons leading our backend to serve the frontend bundle.
+setting up their machine. Nobody loved that setup, yet other projects always came first.
+We kept telling ourselves we would fix local dev right after decoupling the frontend
+from the backend (famous last words in a ten-year-old codebase).
 
 Then agentic coding tools arrived and the incentives changed. Engineers started
 running several agents in parallel, and our internal cloud agent let designers,
-product managers, customer success managers, and execs open PRs of their own. Like the
-rest of the industry, we hit a code review bottleneck: we had invested in writing code
-faster, not reviewing it faster, and prioritizing reviews brought only marginal
-improvements.
+product managers, customer success managers, and execs open PRs of their own. We hit the
+same code review bottleneck as everyone else: we got much faster at opening PRs while
+reviewing them stayed just as slow, and asking people to prioritize reviews barely moved
+the needle.
 
 More PRs meant more branches to pull and run. Without PR previews, non-engineers
 couldn't check whether the agent built what they wanted unless they set up their
 machine, learned Git, and pulled the branch. Some didn't, and asked an engineer for
-review anyway. Engineers ended up doing adversarial product reviews on top of code
-review, because nobody else had seen the change running.
+review anyway. Engineers ended up doing product QA on top of code review, because nobody
+else had seen the change running.
 
 Weekly merged PRs from our internal coding agent grew nearly 10x between late August
 and early October.
@@ -83,9 +83,8 @@ and early October.
   ]}
 />
 
-In August and September 2026, it became obvious that we wouldn't be able to wait for
-the resolution of our architectural debt. We needed to find a solution. In September,
-I replaced both workflows with a browser extension:
+By late summer 2026, it was clear we could not wait to pay down our architectural debt.
+In September, I replaced both workflows with a browser extension:
 
 1. Sep 15: PR previews, from a link in the PR comment.
 2. Sep 28: local dev with no setup, two minutes instead of two hours.
@@ -141,10 +140,9 @@ stateDiagram-v2
 The order matters because a rule only redirects requests made after it exists. If the
 tab started loading the app first, the production bundle would load instead.
 
-The rule itself is a tab-scoped `declarativeNetRequest` session rule, enabling users
-to have multiple PR review tabs in parallel without overhead. It only does one thing:
-use regex-based network-level redirects from the production bundle address to the PR
-bundle address.
+The rule itself is a tab-scoped `declarativeNetRequest` session rule, so you can keep
+several PR previews open side by side. It only does one thing: redirect requests matching
+the production bundle URL to the PR bundle URL at the network layer.
 
 ```mermaid
 sequenceDiagram
@@ -174,8 +172,8 @@ that PR's page before opening the new tab.
 
 ## Local dev with the same extension
 
-The local dev workflow reuses the preview mechanism: the same tab-scoped redirect,
-pointed at your dev server instead of the preview CDN. That's it.
+The local dev workflow reuses the exact same tab-scoped redirect, pointed at your local
+dev server instead of the preview CDN.
 
 ### How it works
 
@@ -229,7 +227,7 @@ tell which agent's work you're looking at.
 In February, one engineer had set up a Requestly-based workflow for their own reviews. Nobody else
 picked it up, and they rarely used it themselves. This workflow and the extension do the same thing: they redirect the app's bundles to the PR's build on the preview CDN.
 
-In April a change broke the Requestly-based workflow, and nobody noticed until August. On the other hand, the extension spread across the company within two weeks because it made the adoption dead simple.
+In April a change broke the Requestly workflow, and nobody noticed until August. The extension spread across the company in two weeks because there was nothing to set up.
 
 ```mermaid
 flowchart TD
@@ -248,29 +246,28 @@ flowchart TD
     end
 ```
 
-As engineers, we can't expect people to use our tools just because they exist. A working tool isn't enough: it needs to meet the users where they are and improve their workflows in such an obvious way that they jump on it.
+Building a working internal tool is the easy part; getting people outside your team to use it is where most of them quietly die.
 
-For the PR previews, it meant a one-click workflow because non-technical users shouldn't have to understand Requestly regex-based rules. For the local dev, `pnpm dev`, the command everyone (their agent mostly) already ran, now opens the app in a dev tab and they can see the changes in real time without having to know about ports, proxies and certificates.
+For PR previews, that meant one click instead of asking non-engineers to debug Requestly regexes. For local dev, `pnpm dev` (the command people, or mostly their agents, already ran) now opens a dev tab automatically without anyone touching ports, proxies, or certificates.
 
 ### Distribution and UX are part of the tool
 
-That alone would have helped early adopters, not everyone else. To reach non-engineers,
-**you need to sell what the tools enable, not the tool itself**, and remove onboarding
-friction. They have other jobs, a problem they want fixed, and no interest in browser
-extensions or local dev setups. Most are still learning what it takes to ship a change
-with coding agents. If onboarding takes 5+ steps buried in an old Slack post, they won't
-do it.
+Good UX alone mostly reaches early adopters. People outside engineering have their own
+jobs, a problem they want fixed, and zero interest in browser extensions or local dev
+setups. Most are still figuring out how to ship a change with coding agents. If
+onboarding takes five steps buried in an old Slack thread, they will close the tab and
+ping an engineer instead.
 
 In this case, the extension is already installed and enabled for every user. It rolls out through an internal distribution pipeline that guarantees 100% availability and automatic updates across the company, so "install & enable the extension" isn't an onboarding step anymore.
 
-When I announced PR previews, I barely mentioned the extension. I told people they could now verify their agents' output in one click.
+When I announced PR previews, I barely mentioned the extension. I told people they could now check their agents' output in one click.
 
 Then people started changing it. Within two weeks, a colleague added a reset action,
 another added staging URLs, and others shipped small quality-of-life improvements. The
 extension shipped 12 releases in its first 14 days.
 
-That's the other payoff of putting a tool in everyone's browser: people notice what's
-missing, and they improve it.
+Once everyone uses the same tool every day, people spot what's missing and send PRs to
+fix it themselves.
 
 ## Shipping an internal extension without the Web Store
 
@@ -293,15 +290,15 @@ The pipeline keeps every browser installed and up to date automatically, and the
 release job refuses to publish an older version so a release can't break or roll back
 anyone's install.
 
-Nobody installs it and nobody updates it. It's just there.
+Nobody has to install or update it; it just shows up ready to use.
 
 ## Workarounds are worth building
 
-Ultimately, this is all a workaround for our architectural technical debt. We're
-moving towards decoupling the frontend from the backend that serves it. Once the
-frontend owns its page, previews can be plain static hosting and `pnpm dev` can serve
-the app itself. Given the scale of a large, decade-old codebase, that migration is
-still a long way off. Until then, we can ship faster.
+None of this fixes the underlying architecture. We're still working on decoupling the
+frontend from the backend that serves it. Once the frontend owns its page, previews
+become plain static hosting and `pnpm dev` serves the app directly. In a decade-old
+codebase, that migration takes a long time, and this workaround keeps us moving until we
+get there.
 
 It's early, and the numbers are noisy, so this groups them by two weeks relative to
 our early-July baseline. Through July and most of August, the median time from opening
@@ -326,7 +323,6 @@ reviewers leaned on previews, it stayed down between roughly 45% and 70% of base
   ]}
 />
 
-That's the win I care about. Over the same weeks, weekly merged PRs from our coding
-agent grew nearly 10x, often on behalf of designers, product managers, and other
-non-engineers. More contributors usually means slower reviews. Here, more people
-outside engineering now contribute, and PRs still merge faster than before.
+Over the same weeks, weekly merged PRs from our coding agent grew nearly 10x, many of
+them from designers, product managers, and other non-engineers. Adding more contributors
+usually slows reviews down; so far, PRs are merging faster than before.
