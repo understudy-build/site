@@ -16,10 +16,10 @@ import { RunwayPipelineFigure } from '~/components/demos/RunwayCamera/RunwayPipe
 <Callout variant="warning" label="Built in 2024">
   I built the video pipeline in about three and a half weeks between October 9 and
   November 2, 2024 (after an earlier timestamp-clustering attempt in August and
-  September), while new to both fashion and machine learning. Coding models were not
-  strong enough then to assemble a pipeline like this, so figuring out each piece in
-  TypeScript was most of the draw. Newer models and tooling would make this simpler today;
-  treat this as a walkthrough of how the pieces fit together.
+  September), while new to both fashion and machine learning. Coding models weren't strong
+  enough then to assemble a pipeline like this, so figuring out each piece in TypeScript
+  was most of the draw. Newer models and tooling would make this simpler today; treat this
+  as a walkthrough of how the pieces fit together.
 </Callout>
 
 Runway shows are filmed in landscape. A model walking a runway is a vertical subject, and
@@ -33,7 +33,7 @@ usually pass through agencies and photographers whose licensing is hard to track
 shows directly from brand YouTube channels meant I could index the walks myself and credit
 the brands at the source.
 
-Cutting a 9:16 slice out of a 16:9 frame breaks in two obvious ways. Crop the center and
+Cutting a 9:16 slice out of a 16:9 frame breaks fast. Crop the center and
 you lose the model as soon as they drift off-center. Center every frame on whatever
 bounding box a detector outputs and the footage shakes, because per-frame boxes jump a
 few pixels even when the model walks in a straight line. What worked was a virtual camera
@@ -41,7 +41,7 @@ in TypeScript: detect the model with YOLOv10, smooth the horizontal path with a 
 Gaussian pass, crop each frame along that path, and put a fast back-office editor in
 front of the frames the detector gets wrong.
 
-## From full show to individual looks
+## Splitting a show into looks
 
 YouTube splits video and audio on 1080p streams. To ingest a full show, `@distube/ytdl-core`
 downloads `highestvideo` (`videoonly`) and `highestaudio` (`audioonly`) in parallel,
@@ -50,8 +50,8 @@ downloads `highestvideo` (`videoonly`) and `highestaudio` (`audioonly`) in paral
 
 The hard part comes next: splitting a fifteen-minute show into individual looks. In
 August and September 2024, I tried automating that step. A script sampled each video at
-one frame per second (`FrameIteratorMode.OneFramePerSecond`), embedded every frame with
-FashionCLIP (`FClipImgEmbeddings`), and dropped consecutive frames whose cosine
+one frame per second, embedded every frame with
+FashionCLIP, and dropped consecutive frames whose cosine
 similarity stayed above `0.9`. A second script clustered the remaining frames with
 k-means (`k = 10`), compared each cluster against 26 hand-picked wide-shot references,
 and relaxed its thresholds recursively until between 15% and 60% of the show's timestamps
@@ -80,20 +80,20 @@ cutting the look or running YOLO again.
 
 Rather than writing every landscape frame to disk first, `ffmpeg` emits raw MJPEG frames
 over `image2pipe`. Every JPEG begins with the three-byte start-of-image marker
-`FF D8 FF`, so a Node `Transform` stream (`ExtractFrames`) scans incoming chunks for that
+`FF D8 FF`, so a Node `Transform` stream scans incoming chunks for that
 marker and pushes one complete buffer per frame into a `PQueue({ concurrency: 3 })`.
 
-Each frame buffer is posted to the looks engine's Fastify `detection/yoloV10` route,
-which runs the quantized `onnx-community/yolov10m` model in Node through
+Each frame buffer is posted to a Fastify route
+that runs the quantized `onnx-community/yolov10m` model in Node through
 `@xenova/transformers`. The request filters to class `0` (`person`) with a `0.6`
-confidence threshold and stores `predictions[0]` as the frame's `frameObject`.
+confidence threshold and stores `predictions[0]` as the frame's box.
 
 Because a detector drops the model on occasional frames (motion blur, lighting flicker,
-or a partial turn), `generateLandscapeFrames.server.ts` runs an automatic gap-fill pass
+or a partial turn), the pipeline runs an automatic gap-fill pass
 once the frame queue drains. For every frame with zero stored boxes, it scans up to 10
 frames backward and 10 frames forward for the closest detected neighbors. When both
-neighbors exist and their coordinates stay within 10% of each other
-(`areFrameObjectsClose`), it inserts their averaged bounding box automatically.
+neighbors exist and their coordinates stay within 10% of each other,
+it inserts their averaged bounding box automatically.
 
 ## The virtual camera
 
@@ -170,15 +170,12 @@ const crops = frames.map((frame, idx) => ({
 }))
 ```
 
-Try switching modes and dragging `sigma` below on 56 real frames from Ami Paris
-Fall-Winter 2026 to watch the crop window track the model's sweep to the right.
-
 <RunwayCameraDemo client:visible />
 
 ## A person in the loop
 
-Smoothing handles small horizontal jitter; bad detections still leak through. On real
-runway shows, four problems came up repeatedly:
+Smoothing handles small horizontal jitter; bad detections still leak through on real
+runway shows:
 
 - B-roll shots with no model in frame (stage decor, audience reactions, shoe close-ups).
 - Abrupt camera angle cuts mid-walk.
@@ -190,23 +187,23 @@ On frames 52 and 54 of the Ami Paris walk, YOLOv10 gives a seated guest a slight
 higher score than the model. The pipeline saves `predictions[0]`, so the guest becomes
 the camera's target twice.
 
-The crop drifts furthest on **frame 53**, where YOLO picks the right person. The
+The crop drifts furthest on frame 53, where YOLO picks the right person. The
 Gaussian average gives both neighbors enough weight to pull a 203-pixel-wide crop
 124 pixels left of where it would land with both boxes fixed.
 
 <ReviewFigure client:visible />
 
-Instead of chasing a tracker that never slips, I built a small back-office review screen
-around `ImageWithBoundingBox`. It supports creating, editing, copying, and deleting boxes
+Instead of chasing a tracker that never slips, I built a small back-office review screen.
+It supports creating, editing, copying, and deleting boxes
 on any frame, as well as deleting landscape frames outright. Deleting B-roll or jarring
 cut frames created small discontinuities that Gaussian smoothing partially absorbed.
 
-The pipeline also kept a strict invariant: `generatePortraitFrames.server.ts` reads
-`frame.objects[0]` with no fallback, so any frame left without a box halts portrait
-generation until a person copies or draws one. Rebuilding the final clip
-(`createPortraitVideo.server.ts`) downloads the portrait JPEGs to a temp folder, encodes
-them with `libx264`, extracts audio from the look's landscape clip, trims the audio using
-`firstFrame.position / FPS`, and merges the two. In practice I mostly trimmed clips at
+The pipeline also kept a strict invariant: portrait generation reads
+`frame.objects[0]` with no fallback, so any frame left without a box halts the run
+until a person copies or draws one. Rebuilding the final clip
+downloads the portrait JPEGs to a temp folder, encodes
+them with `libx264`, extracts audio from the look's landscape clip, trims the audio to
+match the first kept frame, and merges the two. In practice I mostly trimmed clips at
 the end, and runway music rarely exposed minor sync offsets.
 
 ## Costs, limits, and what I kept
@@ -215,13 +212,13 @@ I ran the pipeline locally on my laptop. When detections came back clean, proces
 look took a few seconds; when a crowded walk or B-roll cut needed manual labeling and
 frame cleanup, it stretched to a few minutes.
 
-I left three shortcuts in the MVP:
+I left a few shortcuts in the MVP:
 
 - Every frame is uploaded to S3 twice as a JPEG (landscape and portrait) and downloaded
   back through the CDN before re-encoding. A 20-second look at 25 fps means 500 frames
   and 1,000 images in object storage, easy to inspect and expensive to scale; feeding
   per-frame crop coordinates straight into `ffmpeg` would cut both round trips.
-- `createPortraitVideo.server.ts` hardcodes `outputFPS: 25` with a `TODO` to read the
+- The video builder hardcodes 25 fps with a `TODO` to read the
   source clip's frame rate dynamically.
 - Storing only `predictions[0]` assumes one subject owns the frame, and breaks down when
   two models share the runway or a front-row guest scores higher. Even a nearest-neighbor

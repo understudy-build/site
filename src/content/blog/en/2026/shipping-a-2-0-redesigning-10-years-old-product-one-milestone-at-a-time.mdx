@@ -50,13 +50,8 @@ To do that, we needed feature flags at two levels: one for 2.0 itself, and one f
 We created one baseline feature flag for the redesign and a separate flag for each
 milestone. The baseline defined who could receive 2.0. On its own, it changed nothing:
 a user also needed a milestone's flag to see that part of 2.0. We called this pair the
-compound flag.
-
-This let us widen each milestone's audience separately. A user could have 2.0 for one
-milestone while still using 1.0 for another. We could give that user the second
-milestone later, without changing their access to the first. Disabling a milestone's
-flag returned that part of the interface to 1.0. Disabling the baseline turned off
-2.0 entirely.
+compound flag. Each milestone's audience widened independently, and turning off either
+flag rolled back that milestone or 2.0 as a whole.
 
 <FlagsFigure client:visible />
 
@@ -88,7 +83,7 @@ another was being tested, and widen its audience when it was ready.
 
 The milestone flag exposed everything implemented so far to its audience. Engineers
 could merge small, reviewed changes while the milestone was still unfinished. Merging
-a change did not widen its audience; the team decided separately when more people
+a change didn't widen its audience; the team decided separately when more people
 could try it.
 
 <AudienceFigure client:visible />
@@ -104,8 +99,6 @@ engineer could flip the flag. Nobody had to recreate an audience or learn a new
 rollout process.
 
 ### How the milestones progressed
-
-Every milestone followed the same lifecycle, each at its own pace.
 
 For MS2, an engineer and a designer joined to work on a third-party integration they
 knew well. For MS4, an engineer who had just joined the team led it while we worked on
@@ -173,10 +166,9 @@ flowchart TD
     ga["May: general availability"]
 ```
 
-MS3, MS4 and the navigation milestone entered beta in early April, MS4.5 in mid-April.
-The April dates are from memory. Once MS3 reached beta, we resumed MS1.5. In May,
-every milestone except MS1.5 reached general availability together. MS1.5 shipped in
-mid-May.
+Most milestones reached beta around early April, letting us resume MS1.5 once MS3
+settled. In May, every milestone except MS1.5 reached general availability together, and
+MS1.5 shipped in mid-May.
 
 ## Removing the milestone gates
 
@@ -185,10 +177,8 @@ milestone except MS1.5, which was still in team QA and alpha. We could include M
 even though we had split it out of MS4, and leave MS1.5 gated without delaying the
 rest.
 
-Preparing the hooks was a small change. For each ready milestone, we removed the
-milestone flag lookup and its condition from the return value. The baseline and the
-user's saved preference still applied. Using the same pseudocode as before, the MS1
-hook became:
+Preparing the hooks took a two-line change. For each ready milestone, we dropped the
+milestone check while keeping the baseline and the user's saved preference:
 
 ```tsx
 function useV2Milestone1Beta(): boolean {

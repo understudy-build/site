@@ -1,5 +1,5 @@
 ---
-title: 'From a deprecation policy to code quality, performance, and migration planning for coding agents'
+title: 'A deprecation ratchet that grew into a codebase scanner'
 description: 'How a module-graph check that kept deprecated code out of a ten-year-old frontend grew into plugins that track code quality and performance, and plan migrations for coding agents.'
 publishedAt: '2026-10-28'
 categories:
@@ -15,17 +15,15 @@ import { BarChart, LineChart, PieChart } from '~/components/charts'
 When I joined a ten-year-old SaaS frontend at the end of 2024, it had several implementations
 of the same UI components: dropdowns, menus, selects. Nothing clearly indicated which one to use. I
 remember wondering whether the date of each implementation's last commit would tell me,
-before I gave up and asked colleagues what the recommended practice was.
+before I gave up and asked colleagues which one we were supposed to use.
 
-Some components were marked as deprecated with a `DEPRECATED_` prefix, some with `@deprecated` comments, yet they still showed up in new PRs. Talking with other senior and staff engineers, three familiar scaling trade-offs had built up over a decade of rapid product growth:
+Some components were marked as deprecated with a `DEPRECATED_` prefix, some with `@deprecated` comments, yet they still showed up in new PRs. Talking with other senior and staff engineers, I learned how the duplicates piled up over ten years:
 
-- Early product work predated a shared design system. Teams shipped bespoke versions of
-  common components to move fast instead of building on a common set of design tokens
-  and reusable primitives.
-- Product teams optimized locally for feature delivery. Without automated guardrails,
-  each engineer had to weigh maintainability against delivery speed on their own.
-- Cross-cutting consolidation rarely had dedicated bandwidth to merge two diverging
-  implementations into a single reusable component after the fact.
+- Early product work predated a shared design system, so teams shipped bespoke components
+  to move fast instead of building on shared tokens and primitives.
+- Without automated guardrails, every feature PR left an individual engineer to weigh
+  maintainability against shipping speed on their own.
+- Once two versions of a component diverged, nobody had time to merge them back into one.
 
 So I proposed a policy, through an RFC and then an ADR, to stop the bleeding:
 keep deprecated components out of new code, and document every deprecation so a
@@ -35,15 +33,9 @@ newcomer could tell which component to use. The policy wouldn't add engineers, s
 
 ### The policy
 
-I wrote the RFC with these goals:
+I wrote an RFC to agree on a few basics: mark deprecated code one way, count every usage automatically, block new usages in CI, and treat cleanup as planned work we could report on instead of leaving individual engineers to juggle it during feature delivery.
 
-1. Agree that deprecated code was a problem worth tracking.
-2. Surface real data on what was deprecated and how much of it we had.
-3. Treat cleanup as planned org work instead of leaving individual engineers to juggle it during feature delivery.
-4. Standardize one way to mark deprecated code, track it, and block new usages.
-5. Report progress over time alongside other codebase health metrics when leadership asked.
-
-Deprecated code got a JSDoc tag instead of a prefix, so that IDEs could flag it _(in 2024 we still used them heavily)_, plus some optional contextual metadata for tracking and reporting.
+Deprecated code got a JSDoc tag instead of a prefix, so that IDEs could flag it (in 2024 we still used them heavily), plus optional contextual metadata for tracking and reporting.
 
 ```tsx
 /**
@@ -58,16 +50,9 @@ export function LegacyButton(props: LegacyButtonProps) {
 
 ### The enforcement
 
-We also needed a way to enforce that policy and to generate data that made migrations easier to execute and progress easier to report.
-
 #### The static analysis tool
 
-To prevent additional usages of deprecated code, I had to be able to resolve all its consumers and track them correctly within the module graph. So a traditional ESLint rule wasn't going to be enough, since lint rules apply at the file level rather than to the entire module graph.
-
-This requirement led me to build our tool as a module-graph-oriented static analysis tool. It works in two phases:
-
-1. It builds the entire module graph once.
-2. It then runs every registered plugin against that graph in memory.
+An ESLint rule only sees one file at a time, so it couldn't follow imports and re-exports across the codebase. I built a small scanner that builds the entire module graph once, then runs every registered plugin against that graph in memory.
 
 The graph itself is a map from absolute file path to module. The resolver turns every import into the same absolute path the map uses as a key, so following an import is a single lookup. Roughly:
 
@@ -85,10 +70,7 @@ type Module = {
 }
 ```
 
-The plugin API is deliberately minimal:
-
-1. Plugins get the `ModuleGraph` and an AST walking utility.
-2. The reporting API is bare-bones, to leave that concern to the consumer.
+The plugin API stays minimal: plugins get the `ModuleGraph` and an AST walker, and return whatever data the consumer wants to report.
 
 ```ts
 export type ModuleGraphPlugin<R = unknown> = {
@@ -100,7 +82,7 @@ export type ModuleGraphPlugin<R = unknown> = {
 
 #### The deprecation plugin
 
-The deprecation plugin picks the documented nodes whose comment contains `@deprecated`, finds the names their file exports them under, and walks the `dependents` sets to build the list of consumers that will require a migration.
+The deprecation plugin finds `@deprecated` exports and walks `dependents` to count importing files:
 
 ```mermaid
 flowchart TD
@@ -123,7 +105,7 @@ flowchart TD
     count --> snapshot["Snapshot: file count<br/>per deprecated export"]
 ```
 
-The static analysis tool lets consumers choose how best to handle each plugin's results. In our case, CI regenerates the snapshot, compares each deprecated export's file count with the snapshot committed on the branch, and fails the pull request if a count rose.
+In CI, we regenerate the snapshot, compare each deprecated export's file count with the committed snapshot, and fail the pull request if any count went up.
 
 <RatchetFigure client:visible />
 
@@ -179,7 +161,7 @@ So far, 93 deprecated entries, with 2,922 usages between them, were fully cleane
 | `renderWithStore`    |  137 | 2026-04-27 | 2026-05-01   |
 | `useLocalStorage`    |   96 | 2026-08-05 | 2026-08-10   |
 
-Cleanup speed varies a lot. Tooling deprecations go fast once we agree to remove them, since the production impact is zero. Replacing deprecated user-facing components in a ten-year-old codebase takes more care and time.
+Tooling deprecations go fast once we agree to remove them, since the production impact is zero. Replacing deprecated user-facing components in a ten-year-old codebase takes more care and time.
 
 <LineChart
   client:visible

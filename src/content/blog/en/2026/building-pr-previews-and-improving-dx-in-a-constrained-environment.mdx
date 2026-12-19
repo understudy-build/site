@@ -33,12 +33,11 @@ This architecture also made the local development onboarding painful. Each contr
 had two options:
 
 1. Running the full stack locally (with the backend and all its dependencies
-   included), which needed a lot of resources and didn't work well with Git worktrees.
+   included), which ate RAM and CPU and didn't work well with Git worktrees.
 2. Running the frontend app against a remote production backend on production-like
-   test subdomains, which most contributors chose, but which had a high-friction
-   onboarding. The setup included: mitmproxy with a trusted certificate authority, a
-   third-party proxy switcher extension, a fake hostname over HTTPS, and one hardcoded
-   port.
+   test subdomains, which most people chose, even though setup was painful. It
+   needed mitmproxy with a trusted certificate authority, a third-party proxy switcher
+   extension, a fake hostname over HTTPS, and one hardcoded port.
 
 The initial onboarding usually took about two hours for engineers. Non-technical
 contributors needed an engineer to drop their work and spend up to a couple of hours
@@ -78,7 +77,7 @@ and early October.
   ]}
 />
 
-By late summer 2026, it was clear we could not wait to pay down our architectural debt.
+By late summer 2026, it was clear we couldn't wait to pay down our architectural debt.
 In September, I replaced both workflows with a browser extension:
 
 1. Sep 15: PR previews, from a link in the PR comment.
@@ -97,18 +96,11 @@ and change which bundle it loads. So we had two places to swap the bundle:
    at all. The catch is that every reviewer needs that something installed and
    working.
 
-The extension handles that. It keeps the browser-side redirect and scopes it to one tab. It creates a
-blank tab, installs a redirect rule that only applies to that tab, then navigates the
-tab to the app. Only that tab's app JavaScript and CSS change: they load from the
-PR's bundle, which CI uploaded to the preview CDN earlier. Every other tab, and every
-other request in that tab, goes to production as before.
+The extension scopes that redirect to one tab. Only that tab's app JavaScript and CSS load from the PR's bundle, which CI uploaded to the preview CDN earlier. Every other tab, and every other request in that tab, goes to production as before.
 
 <RoutesFigure />
 
 ### How it works
-
-The extension always works in the same order: a blank tab, then the rule, then the
-app.
 
 ```mermaid
 stateDiagram-v2
@@ -127,9 +119,8 @@ stateDiagram-v2
 The order matters because a rule only redirects requests made after it exists. If the
 tab started loading the app first, the production bundle would load instead.
 
-The rule itself is a tab-scoped `declarativeNetRequest` session rule, so you can keep
-several PR previews open side by side. It only does one thing: redirect requests matching
-the production bundle URL to the PR bundle URL at the network layer.
+The rule is a tab-scoped `declarativeNetRequest` session rule, so you can keep
+several PR previews open side by side.
 
 <SequenceFigure client:visible scenario="preview" />
 
@@ -175,19 +166,15 @@ tell which agent's work you're looking at.
 ### Better packaging
 
 In February, one engineer had set up a Requestly-based workflow for their own reviews. Nobody else
-picked it up, and they rarely used it themselves. This workflow and the extension do the same thing: they redirect the app's bundles to the PR's build on the preview CDN.
-
-In April a change broke the Requestly workflow, and nobody noticed until August. The extension spread across the company in two weeks because there was nothing to set up.
+picked it up, and they rarely used it themselves. In April a change broke it, and nobody noticed until August. The extension spread across the company in two weeks because there was nothing to set up.
 
 <ReviewFigure />
 
-Building a working internal tool is the easy part; getting people outside your team to use it is where most of them quietly die.
-
 For PR previews, that meant one click instead of asking non-engineers to debug Requestly regexes. For local dev, `pnpm dev` (the command people, or mostly their agents, already ran) now opens a dev tab automatically without anyone touching ports, proxies, or certificates.
 
-### Distribution and UX are part of the tool
+### Shipping it with zero setup
 
-Good UX alone mostly reaches early adopters. People outside engineering have their own
+Even a one-click link only helps if the extension is already installed. People outside engineering have their own
 jobs, a problem they want fixed, and zero interest in browser extensions or local dev
 setups. Most are still figuring out how to ship a change with coding agents. If
 onboarding takes five steps buried in an old Slack thread, they will close the tab and
@@ -201,13 +188,9 @@ Then people started changing it. Within two weeks, a colleague added a reset act
 another added staging URLs, and others shipped small quality-of-life improvements. The
 extension shipped 12 releases in its first 14 days.
 
-Once everyone uses the same tool every day, people spot what's missing and send PRs to
-fix it themselves.
-
 ## Shipping an internal extension without the Web Store
 
-Most teams assume an internal browser extension means a Chrome Web Store listing and a
-review queue. We didn't want an internal tool to be publicly available, so we skipped
+We didn't want an internal tool in the Chrome Web Store or stuck in a review queue, so we skipped
 both and shipped it through an internal distribution pipeline instead.
 
 <DistributionFigure />
@@ -218,9 +201,7 @@ The pipeline keeps every browser installed and up to date automatically, and the
 release job refuses to publish an older version so a release can't break or roll back
 anyone's install.
 
-Nobody has to install or update it; it just shows up ready to use.
-
-## Workarounds are worth building
+## Worth building before the migration finishes
 
 None of this fixes the underlying architecture. We're still working on decoupling the
 frontend from the backend that serves it. Once the frontend owns its page, previews

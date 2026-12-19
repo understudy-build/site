@@ -37,7 +37,7 @@ A rule written in Markdown looks enforced until you test it. In one of our JVM s
 
 `AGENTS.md`, skills, and repo guides cost tokens, only work when loaded into context, and drift as the codebase changes.
 
-That makes Markdown a poor place for hard rules. Prohibitions like "never import from `legacy/`" or "do not hard-code user-facing strings" belong in CI checks, where an agent cannot politely ignore them.
+That makes Markdown a poor place for hard rules. Prohibitions like "never import from `legacy/`" or "do not hard-code user-facing strings" belong in CI checks, where an agent can't politely ignore them.
 
 Context works much better for recipes and navigation. Skills that explain how to scaffold a package, write tests at the seam, or exercise a user flow help an agent get close on the first try instead of bouncing off CI five times.
 
@@ -45,13 +45,13 @@ Context works much better for recipes and navigation. Skills that explain how to
 
 Static checks catch broken types, bad imports, and isolated logic bugs, and still miss plenty of real product bugs. For most features, something has to boot the app and click through it.
 
-Agentic verification sits between CI and human review. A repo-level verification skill tells the agent how to start the app, confirm it is serving the build under test, walk the user flow, inspect state and side effects, and save evidence. Paired with [PR previews](/blog/2026/building-pr-previews-and-improving-dx-in-a-constrained-environment) and automated AI review, it costs tokens and a few minutes, and catches runtime and layout issues before a human opens the pull request.
+Agentic verification sits between CI and human review. A repo-level verification skill tells the agent how to start the app, confirm it's serving the build under test, walk the user flow, inspect state and side effects, and save evidence. Paired with [PR previews](/blog/2026/building-pr-previews-and-improving-dx-in-a-constrained-environment) and automated AI review, it costs tokens and a few minutes, and catches runtime and layout issues before a human opens the pull request.
 
 ### Human review
 
-Human review is the slowest layer in the stack. Once the first four layers handle the mechanical checks, reviewers can spend their time on what a script cannot judge: product trade-offs, domain edge cases, security boundaries, and whether a change still fits the rest of the codebase.
+Human review is the slowest layer in the stack. Once the first four layers handle the mechanical checks, reviewers can spend their time on what a script can't judge: product trade-offs, domain edge cases, security boundaries, and whether a change still fits the rest of the codebase.
 
-Review also feeds the other layers. When I catch myself leaving the same mechanical comment twice, that is usually a sign it belongs in a check or a shared helper.
+Review also feeds the other layers. When I catch myself leaving the same mechanical comment twice, that's a sign it belongs in a check or a shared helper.
 
 ## Triage order and ratchets
 
@@ -88,8 +88,8 @@ The nice part came after the bulk migration finished. Because CI blocks raw stri
 
 ## When to leave a rule to human judgment
 
-Moving a rule into code has a cost. Every deterministic check carries false positives and maintenance work, and a rigid abstraction that does not fit every caller creates friction of its own.
+Moving a rule into code has a cost. Every deterministic check carries false positives and maintenance work, and a rigid abstraction that doesn't fit every caller creates friction of its own.
 
-When you cram a fuzzy judgment call into a lint rule, agents do not write better code. They burn turns fighting the linter, reach for disable comments, or contort clean code just to get a green check.
+When you cram a fuzzy judgment call into a lint rule, agents don't write better code. They burn turns fighting the linter, reach for disable comments, or contort clean code just to get a green check.
 
-Automate rules with sharp edges: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in guides and human review until you can write them down without a pile of exceptions. Earning trust in an agent-heavy codebase is mostly just moving those clear-cut rules into code one by one, and knowing when to stop.
+Automate rules with sharp edges: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in guides and human review until you can write them down without a pile of exceptions. Earning trust in an agent-heavy codebase comes down to moving those clear-cut rules into code one by one, and knowing when to stop.
