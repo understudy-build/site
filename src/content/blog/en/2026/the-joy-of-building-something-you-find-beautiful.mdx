@@ -1,0 +1,77 @@
+---
+title: 'The joy of building something you find beautiful'
+description: 'Inspired by Linear and Superlogical announcement visuals and enabled by what the latest AI models can do, I built @understudy-build/figure, a zero-dependency 2D and 3D SVG drawing kit for my blog, work, and agent skills.'
+publishedAt: '2026-12-19'
+categories:
+  - 'OSS'
+  - 'Data Visualization'
+  - 'Animations'
+locale: 'en'
+---
+
+import { PlotterFigure } from '~/components/demos/Figure/PlotterFigure'
+
+A few days ago I saw two posts back to back: the opening sequence of [Linear's announcement video](https://x.com/linear/status/2131091159145697612) and [Superlogical's visuals](https://x.com/almonk/status/2128782424326738428). Both had beautiful technical drawings that blew my mind.
+
+A couple of years ago I would have liked both posts, bookmarked them, and moved on. I am far from having the math or 3D graphics background needed to build an illustration engine from scratch without an AI model, and trying to learn it all just to make my own diagrams look nicer would never have made it past a weekend sketch. With the latest models, chasing something purely because you find it beautiful is possible, and it is a lot of fun. I wanted a small tool to make technical drawings like that for me, both here on this site and inside the skills my agents use when they explain concepts to me. Three days later, that impulse turned into [`@understudy-build/figure`](https://github.com/understudy-build/figure): a small, zero-dependency TypeScript SVG drawing kit.
+
+<PlotterFigure client:visible />
+
+## Improving the blog
+
+I started tinkering with the idea in this blog's repo. I asked an agent to look at the Linear and Superlogical references and explore how that drafting language could work for diagrams. Within an hour we had a separate Storybook with 22 interactive stories: measurements, state machines, GPU pipelines, and restyled Mermaid charts.
+
+I didn't expect it to be so quick at making something so beautiful. Before long, I extracted it into a reusable package so I could "make it right" with zero runtime dependencies, a standalone SVG serializer, a DOM helper, and thin adapters for React, Solid, Svelte, and Vue.
+
+That same evening I pointed an agent at `understudy.build` with the published `0.1.0` package and `motion`. It built the four illustrated study cards on the home page and replaced 16 of the 19 Mermaid diagrams across six posts with interactive Figure drawings that still render a readable initial frame with JavaScript off. Three dense dependency graphs stayed in Mermaid, where automatic layout still wins.
+
+## Adding a 3D engine on the way to work
+
+The next morning, on my way to work, I opened the T3 Code mobile app, attached the Linear video, and voice-prompted Claude Fable 5.2 to study it, search for technical-drawing references, build new 2D and 3D animated studies, and extend the kit wherever it fell short.
+
+By the time I arrived at the office, I was staring at a reel of 20 animated studies (a cutaway turbofan, a five-cylinder radial engine, an epicyclic gear train, a sectioned ball valve, a Geneva drive, a deadbeat escapement, a Fresnel lens, a Hopf fibration) and a new `@understudy-build/figure/space` entry point. Opening that reel at my desk and seeing how crisp those drawings looked was the moment this stopped feeling like a side experiment and became pure fun.
+
+<figure className="not-prose border-line-strong bg-panel text-fg my-8 border font-mono text-xs">
+  <video
+    src="/img/demos/figure-studies-reel.mp4"
+    poster="/img/demos/figure-studies-reel-poster.jpg"
+    controls
+    loop
+    muted
+    playsInline
+    className="block w-full bg-black"
+  />
+  <figcaption className="border-line bg-panel-2 text-muted border-t px-3 py-2 text-xs">
+    The 36-second reel of all 20 animated 2D and 3D studies built with
+    @understudy-build/figure and @understudy-build/figure/space.
+  </figcaption>
+</figure>
+
+## Following curiosity
+
+2D and 3D rendering is a space I barely know, so I rarely have intuition for what is possible or expensive. Throwing ideas at agents and watching what comes back has been a fun way to learn: following the next "what if?" takes an afternoon instead of a month now.
+
+Using Figure for a 2026 R&D recap video for my team at work pushed it in another direction. I cannot share that video publicly, though making it sparked a new question: how far could a technical-drawing kit go with real datasets? Once again, I was blown away by what came back.
+
+<figure className="not-prose border-line-strong bg-panel text-fg my-8 border font-mono text-xs">
+  <video
+    src="/img/demos/figure-data-reel.mp4"
+    poster="/img/demos/figure-data-reel-poster.jpg"
+    controls
+    loop
+    muted
+    playsInline
+    className="block w-full bg-black"
+  />
+  <figcaption className="border-line bg-panel-2 text-muted border-t px-3 py-2 text-xs">
+    Nine animated technical drawings built from eight public datasets: global temperatures
+    on a lathe, pulsar pulses, Brest tides on a cylinder, terrain sections, the periodic
+    table, the Keeling curve, Anscombe's quartet, and Minard's march.
+  </figcaption>
+</figure>
+
+## Keeping it focused
+
+I care about two uses for Figure: embedding illustrations in posts and apps, and letting coding agents draw clear visuals to help me understand something. It is not a CAD kernel, and I do not want it to become one. It is a simple, flexible web SVG drawing kit for my eyes.
+
+Most conversations about AI coding tools focus on productivity, migrations, or shipping faster at work. All of that matters, yet the best part of these three days was much simpler: seeing something beautiful online, having the latest models put it within reach even in a domain I barely know, and having fun building a personal tool just because I wanted to look at it and keep playing with it.
