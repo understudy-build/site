@@ -302,10 +302,6 @@
   opacity: 1;
 }
 
-.prose p:not(:where(.not-prose, .not-prose *)) {
-  text-wrap: pretty;
-}
-
 .prose a:not(:where(.not-prose, .not-prose *)) {
   color: var(--accent);
   text-decoration: underline;
