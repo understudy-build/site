@@ -8,6 +8,9 @@ categories:
 locale: 'en'
 ---
 
+import { ReviewFigure } from '~/components/demos/Velocity/ReviewFigure'
+import { BottleneckFigure } from '~/components/demos/Velocity/BottleneckFigure'
+
 ```txt
 velocity = f(write)    until Nov 2025
 velocity = f(verify)   since Opus 4.5, Nov 2025
@@ -15,13 +18,17 @@ velocity = f(trust)    since Opus 5.5, Sep 2026
 velocity = f(intent)   next?
 ```
 
-About a year ago, Opus 4.5 made writing code cheap and left reviewing it as the slow part. Ten months later, Opus 5.5 moved the bottleneck again. How fast a team ships now depends on how much of an agent's work you can trust without reading every line, which comes down to the [five-layer behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy):
+<BottleneckFigure client:visible />
+
+About a year ago, Opus 4.5 made writing code cheap and left reviewing it as the slow part. Ten months later, Opus 5.5 could handle more of the implementation on its own. In the meantime, we'd also gotten better at automatically checking what agents wrote. Together, those improvements moved the bottleneck again.
+
+How fast we ship now depends on how much of an agent's work we can trust without reading every line. I think about that trust in terms of the [five-layer behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy).
 
 ```txt
 1. Foundations            prevents the mistake        built once
 2. Deterministic checks   catches it on every edit    seconds
 3. Context                guides the first attempt    tokens, probabilistic
-4. Agentic verification   proves runtime behavior     minutes, probabilistic
+4. Agentic verification   explores the running app    minutes, probabilistic
 5. Human review           judges what checks cannot   hours
 ```
 
@@ -31,9 +38,15 @@ Opus 4.5 could produce working drafts fast, yet it still needed babysitting and 
 
 ## velocity = f(trust)
 
-With Opus 5.5, writing reasonable code stopped being the slow part. What sets the pace now is how much our checks prove before a human opens the PR. Every rule moved out of human review into shared libraries, CI checks, or automated runtime checks wipes out a class of mistakes before a PR lands in someone's inbox.
+I trust an agent about as far as I trust our CI. If all a green build tells me is that the code compiles, I still have to read the whole diff and pretend I haven't started skimming halfway down. If I leave the same review comment twice, I'd like CI to catch it the third time.
 
-The more those layers catch reliably, the less time reviewers spend hunting for missing translations, broken imports, or forgotten error states by eye. You still read code, and architecture still matters, mostly because strict checks only work on a codebase that makes sense. Spending less time on mechanical nits also frees up time for structural cleanups we used to put off forever, like auditing the [implicit state machines](/blog/2026/implicit-state-machines) scattered across a production app.
+<ReviewFigure client:visible />
+
+We can answer that last question before anyone writes the feature. Say each subscriber who opted in should get one email per post.
+
+Now suppose a worker sends the email and crashes before saving the receipt. The queue retries the job. Does the subscriber get a second email?
+
+I'd have a [property-based test](https://fast-check.dev/docs/guides/model-based-testing/) run that [state machine](/blog/2026/implicit-state-machines) through different sequences of crashes and retries. Once the queue drains, the test checks two inboxes. One email if you opted in, none if you didn't.
 
 ## velocity = f(intent), maybe?
 
@@ -42,6 +55,12 @@ velocity = f(intent)
 intent = judgment × clarity
 ```
 
-We won't cross a clean line into this phase. It's a spectrum, and models won't escape the old tension between shipping today's feature and keeping a large system coherent over time. Still, at the past year's pace, they will get much better at it sooner than it feels today. When trust stops being the bottleneck, intent is all that's left.
+We won't cross a clean line into this phase. I'd trust the delivery pipeline to ship a tweak to the confirmation dialog without manual review sooner than I'd trust it with a change that could email every subscriber.
 
-I'm not there yet. For how I try to build and triage the five layers today, see [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy).
+I expect us to spend considerably more compute verifying software and considerably less human time doing it. As models improve and our checks get more complete, manual review becomes the exception, reserved for the most complex or consequential changes.
+
+I'm not there yet. I'm still [moving checks out of code review and into the pipeline](/blog/2026/behavioral-enforcement-hierarchy).
+
+The pipeline can check that everyone who opted in gets exactly one email. We still have to decide who should get it.
+
+Eventually, what sets the pace is our judgment about what to build and how clearly we can express it.

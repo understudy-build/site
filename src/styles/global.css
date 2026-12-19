@@ -27,6 +27,7 @@
   /* The logo purple (#7c5cff), darkened in light mode and lightened in dark
      mode so links reach 4.5:1 on the page background. */
   --accent: #7053e6;
+  --accent-on-dark: color-mix(in srgb, var(--accent) 70%, white);
   --accent-ink: #ffffff;
   --accent-soft: rgba(112, 83, 230, 0.12);
 
@@ -43,6 +44,11 @@
 
   /* Figures are ink drawings on transparent or white, so they always need a light matte */
   --figure-bg: var(--panel);
+  --fig-paper: var(--panel);
+  --fig-ink: var(--fg);
+  --fig-muted: var(--fg-muted);
+  --fig-accent: var(--accent);
+  --fig-font: var(--font-jetbrains), monospace;
 
   --cat-react: #e11d48;
   --cat-graphql: #db2777;
@@ -394,14 +400,44 @@
   color: var(--fg-muted);
 }
 
-.prose figure:is(.diagram, .chart) {
+.prose figure:is(.diagram, .chart, .live-figure) {
   background: var(--panel);
+}
+
+.live-figure svg[viewBox][role='img'] {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram > label {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.prose .mermaid {
+  overflow: auto;
+  padding: 0 1rem 1rem;
 }
 
 .prose .mermaid > svg {
   height: auto;
-  padding: 1.5rem;
   margin-inline: auto;
+}
+
+.diagram:not(:has(input:checked)) .mermaid > svg {
+  width: 100%;
+}
+
+.diagram:has(input:checked) .mermaid {
+  max-height: 70svh;
 }
 
 .mermaid > svg[id^='mermaid-dark-'],

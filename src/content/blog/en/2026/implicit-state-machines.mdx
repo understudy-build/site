@@ -10,6 +10,8 @@ locale: 'en'
 ---
 
 import { StateMachineDemo } from '~/components'
+import { ActorFigure } from '~/components/demos/StateMachine/ActorFigure'
+import { PaymentFigure } from '~/components/demos/StateMachine/PaymentFigure'
 
 In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I mentioned using coding agents for structural cleanups we kept putting off, starting with the implicit state machines hiding inside a production app.
 
@@ -75,19 +77,7 @@ So I started with a 0.5 kB tagged-union helper inside the app, which predictably
 
 `mini-fsm` skips separate `context` bags, nested states, and parallel regions. All data lives on the variant that owns it. If `invoice` only exists while a payment is in flight, `idle` does not carry `invoice?: string`.
 
-```mermaid
-stateDiagram-v2
-    accTitle: Payment machine lifecycle
-    accDescr: The payment machine starts in idle. A pay event enters paying. From paying, the request can succeed back to idle, fail back to idle with a payFailed output, be cancelled back to idle, or enter confirming on a challenge. From confirming, the request can succeed, fail, or cancel back to idle, or enter redirecting with a redirect output. Redirecting returns to idle after a timeout.
-    direction LR
-    [*] --> idle
-    idle --> paying: pay
-    paying --> idle: done (paid) / fail / cancel
-    paying --> confirming: done (challenged)
-    confirming --> idle: done (paid) / fail / cancel
-    confirming --> redirecting: done (redirect)
-    redirecting --> idle: after 3s
-```
+<PaymentFigure client:visible />
 
 Here is the exact machine driving the right panel of the demo above:
 
@@ -261,17 +251,7 @@ Splitting side effects into four channels fixed all three.
 
 The order of operations inside every committing actor step is fixed so listeners never observe a half-committed state and outputs always see the new state:
 
-```mermaid
-flowchart LR
-    accTitle: Actor step execution order
-    accDescr: When a step commits, the actor first stops any replaced activity or timer, commits the new state, saves it to the persistence slot, calls onStep, notifies subscribers, dispatches queued emit outputs through onOutput, and finally starts the new state's invoke, run, or after timer if subscribed.
-    stop["1. Stop old<br/>activity & timer"] --> commit["2. Commit<br/>new state"]
-    commit --> save["3. slot.save"]
-    save --> observe["4. onStep"]
-    observe --> notify["5. Listeners"]
-    notify --> outputs["6. onOutput<br/>(emit queue)"]
-    outputs --> start["7. Start new<br/>invoke / run / after"]
-```
+<ActorFigure client:visible />
 
 Re-entrant `send` calls from listeners, `onOutput`, or `run` wait in a FIFO queue until the current step finishes. Before dequeuing any async settlement or timer firing, the actor checks whether the entry's `AbortSignal` or timer token is still live. If the machine already moved on, the stale work drops silently.
 

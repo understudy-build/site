@@ -9,6 +9,7 @@ locale: 'en'
 draft: false
 ---
 
+import { RatchetFigure } from '~/components/demos/Deprecation/RatchetFigure'
 import { BarChart, LineChart, PieChart } from '~/components/charts'
 
 When I joined a ten-year-old SaaS frontend at the end of 2024, it had several implementations
@@ -124,17 +125,7 @@ flowchart TD
 
 The static analysis tool lets consumers choose how best to handle each plugin's results. In our case, CI regenerates the snapshot, compares each deprecated export's file count with the snapshot committed on the branch, and fails the pull request if a count rose.
 
-```mermaid
-flowchart TD
-    accTitle: How the ratchet decides
-    accDescr: CI regenerates the snapshot from the pull request's code and compares each export's file count with the snapshot committed on the branch. If any count rose, CI fails; otherwise it passes. An author who runs the check locally and commits the rewritten snapshot raises the baseline before CI compares.
-    code["Pull request's code"] --> regen["CI regenerates the snapshot"]
-    committed["Snapshot committed<br/>on the branch"] --> compare{"Any export's file<br/>count higher?"}
-    regen --> compare
-    compare -->|Yes| fail["CI fails"]
-    compare -->|No| pass["CI passes"]
-    local["Author runs the<br/>check locally"] -.->|"Rewrites the snapshot,<br/>author commits it"| committed
-```
+<RatchetFigure client:visible />
 
 ## What happened
 

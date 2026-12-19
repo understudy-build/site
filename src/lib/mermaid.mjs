@@ -43,14 +43,27 @@ function pair(light, dark) {
       child.tagName === 'svg' &&
       child.properties.id?.startsWith('mermaid-light-')
     ) {
-      light.children[index] = {
-        type: 'element',
-        tagName: 'div',
-        properties: { className: ['mermaid'] },
-        children: [child, dark.children[index]],
-      }
+      light.children[index] = diagram(child, dark.children[index])
     } else {
       pair(child, dark.children[index])
     }
   })
+}
+
+function diagram(light, dark) {
+  // CSS fits the drawing to the article until the reader requests its intrinsic width.
+  for (const svg of [light, dark]) {
+    svg.properties.width = svg.properties.viewBox.split(' ')[2]
+  }
+  return {
+    type: 'element',
+    tagName: 'div',
+    properties: {
+      className: ['mermaid'],
+      role: 'region',
+      tabIndex: 0,
+      ariaLabel: 'Diagram',
+    },
+    children: [light, dark],
+  }
 }

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import clsx from 'clsx'
 import { forwardRef } from 'react'
 import type { ComponentProps } from 'react'

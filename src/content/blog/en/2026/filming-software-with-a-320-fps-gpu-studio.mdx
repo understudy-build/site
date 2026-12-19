@@ -9,8 +9,14 @@ categories:
 locale: 'en'
 ---
 
+import { StudioStage } from '~/components/demos/Studio/Stage/StudioStage'
+import { StudioFigure } from '~/components/demos/Studio/StudioFigure'
 import { BarChart } from '~/components/charts'
-import { StudioLensDemo, StudioPassesDemo, StudioPipelineDemo } from '~/components'
+import {
+  StudioLensDemo,
+  StudioPassesDemo,
+  StudioPipelineDemo,
+} from '~/components/demos/Studio'
 
 After writing [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust) and [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy), I figured I should test my own advice somewhere I could not cheat by reading the code fluently. Over three days in December 2026, I built a tool for filming software in Rust and GPU shaders, two things I had never written before.
 
@@ -75,7 +81,7 @@ All camera choreography lives in a pure CPU crate (`optics`) with zero GPU depen
 }
 ```
 
-Drag the aperture, focus plane, or probed row below to see how the tilted screen creates near (negative) and far (positive) circle-of-confusion values, and how the blur pass samples around a pixel.
+Drag the purple probe up the preview. Its circle of confusion goes from negative (near) to positive (far) as it crosses the gold focus plane. Leave the probe just outside the gold band, then raise the f-number until the blur pass skips that row.
 
 <StudioLensDemo client:visible />
 
@@ -104,15 +110,9 @@ On day two, I wanted more than a laptop on a desk: floating screenshots on a flo
 
 Rather than building a second renderer, PR #1 added a pure CPU `stage` crate (JSON format, keyframed tracks, orbit camera, SVG and font rasterization) and a thin `StageEngine` raster pass that feeds the same `PostChain` and `ffmpeg` pipe as `LensEngine`.
 
-```mermaid
-flowchart LR
-    accTitle: Two scene engines feeding one shared GPU post chain and ffmpeg encoder
-    accDescr: LensEngine ray-casts the 3D laptop chassis and outputs linear color with signed CoC in alpha. StageEngine rasterizes flat 3D surfaces into color and blur targets plus a pack pass, and renders a separate 2D overlay layer. Both engines feed PostChain for mipmaps, half-res DoF, finish, sRGB overlay compositing, and GPU NV12 packing, which streams through a 4-slot staging ring into ffmpeg.
-    Lens["LensEngine (ray-cast laptop)"] --> Post["PostChain (mips, half-res DoF, finish, NV12)"]
-    Stage["StageEngine (3D cards, wipes, shadows)"] --> Post
-    Overlay["StageEngine (2D title overlay)"] -->|sRGB composite after finish| Post
-    Post -->|"4-slot staging ring"| Ffmpeg["ffmpeg (VideoToolbox / x264)"]
-```
+<StudioStage client:visible />
+
+<StudioFigure mode="native" />
 
 One visual snag surfaced immediately on titles. GPU shaders do lighting math in linear light (where doubling a value doubles physical energy), whereas browsers composite CSS text in sRGB (gamma-encoded values). Blending semi-transparent rising titles in linear light made them look washed out compared to a browser. Moving `over_finished` to composite overlays in sRGB after the film finish matched browser rendering and kept titles free of vignette, blur, and grain.
 
@@ -131,19 +131,7 @@ I almost kept adding layout, text shaping, and animation features to Rust before
 
 On day three, PR #3 added five primitives (`crates/stage/src/media.rs`, `motion.rs`, `crates/lens/src/pipe.rs`, plus shader and device extensions) so Chrome, Playwright, and code-mode scripts feed straight into `studio`'s GPU backend instead of competing with it.
 
-```mermaid
-flowchart LR
-    accTitle: Hybrid architecture pairing Chrome and code-mode scripts with studio's GPU pipeline
-    accDescr: Playwright captures live app recordings and transparent HTML HUD overlays. Code-mode scripts stream per-frame NDJSON motion overrides over stdin. Raw browser RGBA streams enter PipeEngine directly. LensEngine, StageEngine, and PipeEngine all converge on PostChain for depth of field, finish, sRGB overlay compositing, and GPU NV12 packing into ffmpeg VideoToolbox and studio qc.
-    Browser["Chrome / Playwright (live UI frames + transparent HTML HUD)"] --> Lens["LensEngine (3D device shells + companion)"]
-    Browser --> Stage["StageEngine (3D cards, wipes, SDF cursor/spotlight)"]
-    Browser --> Pipe["PipeEngine (studio pipe for raw RGBA)"]
-    Script["Code-mode script (NDJSON --motion -)"] --> Stage
-    Lens --> Post["PostChain (DoF, finish, sRGB overlay, GPU NV12)"]
-    Stage --> Post
-    Pipe --> Post
-    Post --> Encode["ffmpeg VideoToolbox + studio qc"]
-```
+<StudioFigure mode="hybrid" />
 
 ### Video and frame-sequence textures
 

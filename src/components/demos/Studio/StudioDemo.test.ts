@@ -51,6 +51,19 @@ describe('studio optics helpers', () => {
 })
 
 describe('StudioLensDemo', () => {
+  it('includes the exact 0.7 px boundary in the sharp band and skips its taps', () => {
+    render(createElement(StudioLensDemo))
+    const set = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('slider', { name }), { target: { value } })
+    set('Aperture f-number', '2.2')
+    set('Focus plane position', '15')
+    set('Probed pixel row', '20')
+    expect(screen.getByText('Sharp 10–20%')).toBeTruthy()
+    expect(screen.getByText('0 taps (skipped)')).toBeTruthy()
+    set('Probed pixel row', '21')
+    expect(screen.getByText('12 taps (half-res)')).toBeTruthy()
+  })
+
   it('switches buffer views and skips DoF taps when probing the focal plane', async () => {
     render(createElement(StudioLensDemo))
     const user = userEvent.setup()

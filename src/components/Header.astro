@@ -7,13 +7,13 @@ import { SOCIAL_LINKS } from '~/lib/site'
 <header class="sticky top-0 z-40 grid h-[3.25rem] grid-cols-[auto_1fr_auto] items-stretch border-b border-line bg-bg">
   <a
     href="/"
-    class="flex items-center border-r border-line px-4 min-[56.01rem]:px-6 [&_svg]:h-6 [&_svg]:w-auto min-[40.01rem]:[&_svg]:h-8"
+    class="flex min-w-0 items-center border-r border-line px-2 min-[25rem]:px-4 min-[56.01rem]:px-6 [&_svg]:min-w-0 [&_svg]:h-6 [&_svg]:w-auto min-[40.01rem]:[&_svg]:h-8"
     aria-label="understudy.build home"
   >
     <Logo />
   </a>
   <nav
-    class="flex items-center justify-end gap-1 px-2 min-[56.01rem]:pr-3"
+    class="flex items-center justify-end px-1 min-[25rem]:gap-1 min-[25rem]:px-2 min-[56.01rem]:pr-3"
     aria-label="Site"
   >
     <a
@@ -42,7 +42,7 @@ import { SOCIAL_LINKS } from '~/lib/site'
       </svg>
     </a>
   </nav>
-  <div class="flex items-center pr-4 min-[56.01rem]:pr-6">
+  <div class="flex items-center pr-2 min-[25rem]:pr-4 min-[56.01rem]:pr-6">
     <ThemeToggle />
   </div>
 </header>

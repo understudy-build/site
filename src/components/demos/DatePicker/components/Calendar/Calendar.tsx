@@ -1,7 +1,7 @@
 import { useIsMobile } from '../../utils'
 import { useDatePicker } from '../Provider'
 import { DayView, Header, MonthView, YearView } from './components'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { useRef } from 'react'
 import type { RefObject } from 'react'
 

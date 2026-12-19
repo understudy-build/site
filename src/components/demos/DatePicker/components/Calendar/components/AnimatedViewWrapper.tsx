@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { PanInfo } from 'framer-motion'
-import { AnimatePresence, motion } from 'framer-motion'
+import type { PanInfo } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 
 import type { State } from '../../Provider/Provider.types'
 import { useIsMobile } from '../../../utils'

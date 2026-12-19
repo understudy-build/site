@@ -9,6 +9,9 @@ locale: 'en'
 draft: false
 ---
 
+import { FlagsFigure } from '~/components/demos/Rollout/FlagsFigure'
+import { AudienceFigure } from '~/components/demos/Rollout/AudienceFigure'
+
 I work at a SaaS company that is more than ten years old. The product's UI had kept
 its original structure while we added features around it. It had become crowded. Each
 new feature needed room on the screen and a clear home, and both were getting harder
@@ -55,15 +58,7 @@ milestone later, without changing their access to the first. Disabling a milesto
 flag returned that part of the interface to 1.0. Disabling the baseline turned off
 2.0 entirely.
 
-```mermaid
-flowchart TD
-    accTitle: Both flags must be enabled
-    accDescr: The baseline flag and milestone flag combine with AND. The milestone is enabled only when both flags are on.
-    baseline["Baseline flag"] --> both{"AND"}
-    milestone["Milestone flag"] --> both
-    both -->|Both on| enabled["Milestone enabled"]
-    both -->|Either off| disabled["Milestone disabled"]
-```
+<FlagsFigure client:visible />
 
 Users in the baseline audience also had a toggle to switch 2.0 off themselves. We
 stored their choice in local storage.
@@ -96,14 +91,7 @@ could merge small, reviewed changes while the milestone was still unfinished. Me
 a change did not widen its audience; the team decided separately when more people
 could try it.
 
-```mermaid
-flowchart LR
-    accTitle: Expand the audience as the work becomes ready
-    accDescr: Individual engineers receive access to implement changes and review PRs. Next, the shared team QA segment is added, including engineers, the engineering manager, designers and product managers, followed by the shared alpha and beta segments.
-    engineer["Individual engineers<br/>Implement and review PRs"] --> team["Add the team QA segment<br/>Test and refine"]
-    team --> alpha["Add the alpha segment<br/>Use and give feedback"]
-    alpha --> beta["Add the beta segment<br/>Milestone ready for beta"]
-```
+<AudienceFigure client:visible />
 
 We first gave access to the engineers implementing the milestone or reviewing its PRs.
 We then added the team QA segment, which included engineers, the engineering manager,

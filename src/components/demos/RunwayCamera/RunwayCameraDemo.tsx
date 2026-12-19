@@ -1,12 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  gaussianSmoothing,
-  getBBoxCenterX,
-  getBoundedBBoxCenterX,
-  getCropLeft,
-  getKernelWeights,
-} from './camera'
+import { gaussianSmoothing, getCropLeft, getKernelWeights } from './camera'
 import { WALK_DEMO_META, WALK_FRAMES } from './runwayData'
+import { walkCenters } from './walk'
 import { indexFromSvgClick, spriteTileStyle } from './view'
 
 type CameraMode = 'center' | 'raw' | 'smoothed'
@@ -36,17 +31,7 @@ export function RunwayCameraDemo() {
     return () => window.clearInterval(interval)
   }, [isPlaying])
 
-  const rawCenters = useMemo(() => {
-    return WALK_FRAMES.map((frame) => {
-      const boxIndex = applyHumanFixes ? frame.correctedBoxIndex : 0
-      const box = frame.boxes[boxIndex] ?? frame.boxes[0]
-      if (!box) return STATIC_CENTER
-      return getBoundedBBoxCenterX(getBBoxCenterX(box.xMin, box.xMax), {
-        targetImgWidth: targetWidth,
-        originalImgWidth: width,
-      })
-    })
-  }, [applyHumanFixes])
+  const rawCenters = useMemo(() => walkCenters(() => applyHumanFixes), [applyHumanFixes])
 
   const smoothedCenters = useMemo(() => {
     return gaussianSmoothing(

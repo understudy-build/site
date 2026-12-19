@@ -7,7 +7,14 @@ categories:
 locale: 'en'
 ---
 
+import {
+  RoutesFigure,
+  WorktreesFigure,
+  ReviewFigure,
+  DistributionFigure,
+} from '~/components/demos/Previews/Routes'
 import { BarChart, LineChart } from '~/components/charts'
+import { SequenceFigure } from '~/components/demos/Previews/SequenceFigure'
 
 Today, anyone at work can check their agents' output in one click and run the app locally with one command. Getting the redirect working was the straightforward part; the harder part was packaging and distribution so people outside engineering could use it without asking an engineer for help.
 
@@ -20,19 +27,7 @@ frontend doesn't own its HTML page (yet, we're working towards that). For legacy
 reasons, the backend renders the HTML, injects the session and the app's starting
 state into it, and only serves it from each customer account's own subdomain.
 
-```mermaid
-sequenceDiagram
-    accTitle: Where the page comes from
-    accDescr: The browser requests the app from the customer account's subdomain. The backend renders the HTML with the session, the app's starting state, and a script tag pointing at the bundle on the CDN. The browser then loads the bundle from the CDN, and the app calls the backend's API from the same subdomain.
-    participant browser as Browser
-    participant backend as Backend<br/>acme.example.com
-    participant cdn as CDN
-    browser->>backend: GET /app
-    backend-->>browser: HTML with the session,<br/>the starting state and a script tag
-    browser->>cdn: load the bundle
-    cdn-->>browser: frontend bundle
-    browser->>backend: API calls, same origin
-```
+<SequenceFigure client:visible scenario="page" />
 
 This architecture also made the local development onboarding painful. Each contributor
 had two options:
@@ -108,15 +103,7 @@ tab to the app. Only that tab's app JavaScript and CSS change: they load from th
 PR's bundle, which CI uploaded to the preview CDN earlier. Every other tab, and every
 other request in that tab, goes to production as before.
 
-```mermaid
-flowchart LR
-    accTitle: One tab, two destinations
-    accDescr: A preview tab loads the page, API calls, login, and workers from the real app, rendered by the backend as usual. Only the app's JavaScript, CSS, and lazy chunks are redirected to the PR's build on the preview CDN.
-    tab["Preview tab"] --> page["HTML, API, login, workers"]
-    page --> app["Real app<br/>rendered by the backend"]
-    tab --> bundles["App JS, CSS, lazy chunks"]
-    bundles --> preview["PR build<br/>on the preview CDN"]
-```
+<RoutesFigure />
 
 ### How it works
 
@@ -144,21 +131,7 @@ The rule itself is a tab-scoped `declarativeNetRequest` session rule, so you can
 several PR previews open side by side. It only does one thing: redirect requests matching
 the production bundle URL to the PR bundle URL at the network layer.
 
-```mermaid
-sequenceDiagram
-    accTitle: Both requests land on the PR build
-    accDescr: The preview tab asks the production CDN for the hashed entry bundle, and the tab's rule redirects it to example.app.js on the PR build. The script tag still holds the production URL, so the entry asks the production CDN for lazy chunk 42 too, and the rule's chunk branch redirects that request to the PR build as well.
-    participant tab as Preview tab
-    participant rule as Tab's rule
-    participant pr as PR build
-    tab->>rule: example.app.3f9c1a.js<br/>on the production CDN
-    rule->>pr: example.app.js
-    pr-->>tab: the PR's entry bundle
-    Note over tab: the script tag still says production
-    tab->>rule: 42.example.app.js<br/>on the production CDN
-    rule->>pr: 42.example.app.js
-    pr-->>tab: the PR's chunk 42
-```
+<SequenceFigure client:visible scenario="preview" />
 
 Users don't have to do anything: the redirect is as invisible to them as it is to the
 app code, since it happens at the network level. For a reviewer, a preview is one
@@ -180,20 +153,7 @@ dev server instead of the preview CDN.
 From the user's point of view, it's one command: `pnpm dev`. A tab opens on the hosted
 app, running your code.
 
-```mermaid
-sequenceDiagram
-    accTitle: From pnpm dev to a dev tab
-    accDescr: You run pnpm dev. It starts the dev server on a free port, then opens a launcher page that tells the extension which port and which app to use. The extension opens a tab on the hosted app with its bundles redirected to the dev server, so you see the hosted app running your code.
-    actor you as You
-    participant cli as pnpm dev
-    participant ext as Extension
-    participant tab as Dev tab
-    you->>cli: run pnpm dev
-    cli->>cli: start the dev server<br/>on a free port
-    cli->>ext: launcher page with<br/>the port and the app
-    ext->>tab: open the app, redirect<br/>its bundles to that port
-    tab-->>you: the hosted app<br/>running your code
-```
+<SequenceFigure client:visible scenario="local" />
 
 A terminal can't talk to a browser extension, so `pnpm dev` opens a small launcher
 page once the first build is ready. The extension reads the port and the app from it,
@@ -205,17 +165,7 @@ It helped engineers too. I often run several checkouts at once, one per coding a
 each with its own dev server. The proxy's single hardcoded port made that impossible.
 Now each `pnpm dev` takes the next free port and gets its own tab.
 
-```mermaid
-flowchart LR
-    accTitle: One port and one tab per worktree
-    accDescr: Three git worktrees each run pnpm dev on their own port, 8080, 8081, and 8082. Each port has its own browser tab with its own redirect rule. All three tabs load the same hosted app, and only their app bundles come from their own dev server.
-    a["Worktree A<br/>localhost:8080"] --> ta["Tab A<br/>rule for 8080"]
-    b["Worktree B<br/>localhost:8081"] --> tb["Tab B<br/>rule for 8081"]
-    c["Worktree C<br/>localhost:8082"] --> tc["Tab C<br/>rule for 8082"]
-    ta --> app["One hosted app<br/>page, API, login"]
-    tb --> app
-    tc --> app
-```
+<WorktreesFigure />
 
 The extension popup lists the open dev tabs with each server's git branch, so you can
 tell which agent's work you're looking at.
@@ -229,22 +179,7 @@ picked it up, and they rarely used it themselves. This workflow and the extensio
 
 In April a change broke the Requestly workflow, and nobody noticed until August. The extension spread across the company in two weeks because there was nothing to set up.
 
-```mermaid
-flowchart TD
-    accTitle: Six steps against one click
-    accDescr: With Requestly, each preview took six steps: open the CI run, download the rule, import it into Requestly, enable it, hard-refresh, and later disable it. With the extension, each preview is one click on Ready in the PR comment.
-    subgraph requestly["Requestly"]
-        direction TB
-        r1["Open the CI run"] --> r2["Download the rule"]
-        r2 --> r3["Import it into Requestly"]
-        r3 --> r4["Enable it"]
-        r4 --> r5["Hard-refresh"]
-        r5 --> r6["Remember to disable it"]
-    end
-    subgraph extension["Extension"]
-        e1["Click Ready in the PR comment"]
-    end
-```
+<ReviewFigure />
 
 Building a working internal tool is the easy part; getting people outside your team to use it is where most of them quietly die.
 
@@ -275,14 +210,7 @@ Most teams assume an internal browser extension means a Chrome Web Store listing
 review queue. We didn't want an internal tool to be publicly available, so we skipped
 both and shipped it through an internal distribution pipeline instead.
 
-```mermaid
-flowchart LR
-    accTitle: From a merge to every laptop
-    accDescr: A merge on main triggers CI, which signs the extension package and publishes it to an internal distribution pipeline. The pipeline ensures 100% availability and automatic updates across every company browser.
-    merge["Merge on main"] --> ci["CI signs the package"]
-    ci --> pipeline["Internal distribution pipeline<br/>100% availability & updates"]
-    pipeline --> browsers["Every company browser"]
-```
+<DistributionFigure />
 
 Say we merge a fix. CI signs the package with the same key as every release before it,
 so the extension keeps its ID, and publishes it to our internal distribution pipeline.

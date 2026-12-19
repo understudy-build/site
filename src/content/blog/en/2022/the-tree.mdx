@@ -8,6 +8,8 @@ locale: 'en'
 ogImage: '/img/hierarchical-structure.png'
 ---
 
+import { TreeFigure } from '~/components/demos/Tree/TreeFigure'
+
 ## What is a Tree?
 
 A tree is a data structure that represents
@@ -21,7 +23,7 @@ In this post tho, we will focus on building a basic tree data structure, which a
 to explore how [Javascript generator functions](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Iterators_and_Generators#generator_functions)
 can help build custom iterators for tree-based data structures.
 
-![A tree with a root node and branching child nodes](~/assets/tree.png)
+<TreeFigure client:visible />
 
 ## How to build a Tree in Typescript
 
@@ -63,6 +65,8 @@ To easily access all the nodes of our tree, we need a way to iterate over every 
 But since our tree is not a native Javascript array, we cannot use built-in iterators like `forEach`, `for of`, etc.
 Let's handle this by building our custom iterator to handle our specific needs using a [generator function](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Iterators_and_Generators#generator_functions).
 There are multiple ways to traverse a tree, but let's look at the two most common ones: DFS (Depth-first) and BFS (Breadth-first).
+
+In [fig. 01](#fig-01), both searches start at A and visit B next. At the third step, DFS descends to D while BFS moves across to C.
 
 #### Depth-first search (DFS)
 

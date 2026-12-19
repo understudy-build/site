@@ -8,6 +8,10 @@ locale: 'en'
 ogImage: '/img/thumbnail-queue.png'
 ---
 
+import { ContainerFigure } from '~/components/demos/Containers/ContainerFigure'
+import { PriorityFigure } from '~/components/demos/Containers/PriorityFigure'
+import { RingFigure } from '~/components/demos/Containers/RingFigure'
+
 ## What is a Queue?
 
 A Queue is a "First in, First out" (FIFO) data structure where the first inserted element is the first removed.
@@ -18,23 +22,23 @@ It has two core operations:
 
 The queue has a "Front" and a "Back". We enqueue elements at the back of the queue and dequeue elements at the front of the queue:
 
-![A first-in, first-out queue](~/assets/simple-queue.png)
+<ContainerFigure client:visible kind="queue" />
 
-A Queue can have different purposes and therefore different implementations, for example:
+Two variations change how we choose the next item or reuse storage.
 
-- Priority Queue where the insertion index of the element is based on its priority or up to the dequeuing process (for unsorted queues). In such case the queue would always dequeue the item with the highest or lowest (depending on the sorting implementation) priority.
+A **priority queue** serves the item with the highest priority first. With an unsorted array, we have to scan the items to find it. Here the last item wins a tie.
 
-![An unsorted priority queue](~/assets/unsorted-priority-queue.png)
+<PriorityFigure client:visible order="unsorted" />
 
-- Circular Queue, where the front of the queue points back to the back of the queue, making it circular _(such queues must have a specific length)_.
+A **circular queue** reuses a fixed number of slots. Once the write index reaches the end of the array, it wraps around to the beginning. The read index does the same. The filled slots below hold items.
 
-![A circular queue](~/assets/circular-queue.jpg)
+<RingFigure client:visible />
 
 In this post we will implement both a simple queue and then a priority queue.
 
 ### Benefits
 
-For a simple queue, the enqueue and dequeue operations are very efficient (constant time operations O(1)) as there is no needed interactions with the rest of the queue.
+A queue can enqueue and dequeue in O(1) time if it keeps a pointer to each end. In the array implementation below, `pop()` removes the front item in O(1) time. But `unshift()` moves every existing item one index to the right, so enqueue takes O(n) time.
 
 ### Downsides
 
@@ -136,9 +140,9 @@ reverse(queue: Queue<T>): Queue<T> {
 
 ## Priority Queue
 
-One of the challenges of implementing a Priority Queue is handling the queue sorting because an unsorted priority queue would require additional operations to ensure the dequeuing of the highest priority element of the queue and therefore be slower. In this implementation we will enforce the queue sorting during the enqueuing of elements.
+We can move the work from dequeue to enqueue by keeping the array sorted. Change E's priority and watch where it lands.
 
-![A sorted priority queue](~/assets/sorted-priority-queue.png)
+<PriorityFigure client:visible order="sorted" />
 
 ### Basic methods
 
@@ -161,7 +165,7 @@ export class PriorityQueue<Element extends BaseElement> {
 
 Because our enqueue method enforces the queue sorting, it will be the most complex method we will implement in our priority queue.
 
-Our enqueue function will push a new element at the back of the queue if the queue is empty or if the new element priority is higher than the element at the front of the queue. If the new element priority is lower than the queue front element's, we need to find the correct insertion index of the new element in the queue using the [lowerbound function](https://github.com/nicolastoulemont/utilities/blob/master/src/lowerbound.ts). We then insert the new element in the queue using the [splice()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/splice) array method.
+If the array is empty or the new priority is at least as high as the current maximum, we append the item. Otherwise, [lowerBound](https://github.com/nicolastoulemont/utilities/blob/master/src/lowerbound.ts) finds the first item with an equal or higher priority. We insert the new item at that index with [splice()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/splice).
 
 ```typescript
   enqueue(element: Element) {

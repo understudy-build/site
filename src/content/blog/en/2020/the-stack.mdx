@@ -8,6 +8,8 @@ locale: 'en'
 ogImage: '/img/thumbnail-stack.jpeg'
 ---
 
+import { ContainerFigure } from '~/components/demos/Containers/ContainerFigure'
+
 ## What is a Stack?
 
 A Stack is a "last in, first out" (LIFO) data structure where the last inserted element is the first removed.
@@ -18,7 +20,7 @@ It has two core operations:
 
 The Stack also has what is commonly called a "Top" and a "Bottom":
 
-![Push and pop operations on a stack](~/assets/basic-stack-operations.jpeg)
+<ContainerFigure client:visible kind="stack" />
 
 Both the push and pop operations only happen at the "Top" of the Stack _(unless the stack length is one, in which case the Top and Bottom are the same)_.
 

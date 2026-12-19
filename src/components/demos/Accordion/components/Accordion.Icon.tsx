@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { HiChevronDown } from 'react-icons/hi2'
 import clsx from 'clsx'
 import { forwardRef } from 'react'

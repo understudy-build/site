@@ -5,7 +5,7 @@ import {
   useReducedMotion,
   useTransform,
   type MotionValue,
-} from 'framer-motion'
+} from 'motion/react'
 import { useEffect, useState, type PointerEvent } from 'react'
 import { useHydrated } from '~/hooks/useHydrated'
 import { Dithers } from './Chart'

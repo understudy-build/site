@@ -8,18 +8,21 @@ locale: 'en'
 ogImage: '/img/thumbnail-hashtable.png'
 ---
 
+import { HashFigure } from '~/components/demos/HashTable/HashFigure'
+
 ## What is a Hashtable?
 
 A hashtable is a data structure allowing for key-value mapping using an [associative array](https://en.wikipedia.org/wiki/Associative_array) [abstract data type](https://en.wikipedia.org/wiki/Abstract_data_type).
-A hashtable uses a hash function to generate an index at which the key value pair will be inserted into the hashtable. Therefore, the hashing function should compute a unique and constant index for each value, but some hashing functions can generate the same index for different keys.
-This is what is called a [hash collision](<https://en.wikipedia.org/wiki/Collision_(computer_science)#:~:text=In%20computer%20science%2C%20a%20collision,%2C%20fingerprint%2C%20or%20cryptographic%20digest.>) which we won't get into here as we will only implement a simple hashtable.
 
-![A hash table mapping keys to values](~/assets/hashtable.png)
+A hash function turns a key into an array index. The same key must always lead to the same index while the table size stays fixed. Two different keys can also land at the same index. That's a [hash collision](<https://en.wikipedia.org/wiki/Collision_(computer_science)>).
+
+The function below adds the character codes, multiplies the sum by three and takes the remainder after division by the table size. Try `art`, `rat` and `tar`. All three land in the same bucket, but only two are in the table.
+
+<HashFigure client:visible />
 
 ### Benefits
 
-The hashtable allows for a very efficient access to the data, as there is no need to iterate on every items of the hashtable to find the target. This direct access makes it a good data structure for lookup objects in Javascript / Typescript to avoid nested loops.
-On each data access, only the required key is computed in order to retrieve the index.
+A lookup only searches the bucket for the requested key. With a good distribution and a bounded average number of entries per bucket, that takes constant time on average for fixed-length keys. If all the keys collide, a lookup may have to check every entry.
 
 ### Practical uses in web development
 

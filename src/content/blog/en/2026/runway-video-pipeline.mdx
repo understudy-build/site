@@ -10,6 +10,8 @@ draft: false
 ---
 
 import { Callout, RunwayCameraDemo, RunwayShowCutDemo } from '~/components'
+import { ReviewFigure } from '~/components/demos/RunwayCamera/ReviewFigure'
+import { RunwayPipelineFigure } from '~/components/demos/RunwayCamera/RunwayPipelineFigure'
 
 <Callout variant="warning" label="Built in 2024">
   I built the video pipeline in about three and a half weeks between October 9 and
@@ -68,25 +70,11 @@ inputs per look in the back office. Once a look's timestamps are saved, `ffmpeg`
 landscape segment with stream copy (`-c:v copy -c:a copy`), and the rest of the pipeline
 runs automatically per look until manual box review.
 
-```mermaid
-flowchart TD
-    accTitle: Six-stage runway video pipeline with back-office review
-    accDescr: A YouTube show is downloaded as separate video and audio streams and merged to S3. Manual timestamps cut one landscape clip per look. ffmpeg extracts JPEG frames, YOLOv10 detects people, and a gap-fill pass interpolates brief misses. A human edits boxes or deletes bad frames in the back office. The boxes become a Gaussian-smoothed camera path, sharp crops each frame to 9:16, and ffmpeg rebuilds the portrait MP4 with trimmed audio.
-    download["Download YouTube video + audio"] --> cut["Cut look clip (manual start/end)"]
-    cut --> extract["Extract JPEG frames (image2pipe)"]
-    extract --> detect["YOLOv10 person detection"]
-    detect --> gap["10-frame neighbor gap-fill"]
-    gap --> store[("Turso DB + S3 frames")]
-    detect -.->|0 people / wrong pick| review["Back-office edit boxes / delete frames"]
-    review <--> store
-    store --> smooth["Gaussian-smoothed camera path"]
-    smooth --> crop["Crop frames to 9:16 (sharp)"]
-    crop --> rebuild["Rebuild MP4 + merge trimmed audio"]
-```
+<RunwayPipelineFigure client:visible />
 
-Every intermediate artifact goes into Turso and S3, with each frame tagged as `16:9` or
-`9:16`. Persisting every stage made it easy to inspect a broken look and rerun only the
-portrait crop after a box fix.
+I saved the boxes in Turso and the frames in S3, tagging each frame as `16:9` or
+`9:16`. After fixing a box, I could recalculate the crops and rebuild the MP4 without
+cutting the look or running YOLO again.
 
 ## Streaming frames and finding the model
 
@@ -198,11 +186,15 @@ runway shows, four problems came up repeatedly:
 - Crowded frames with multiple people, either front-row guests or a second model entering
   the runway at the same time.
 
-You can see that fourth failure live in the demo above: turn off the back-office fix and
-jump to frame 52. A seated guest on the left edges out the model in YOLOv10's confidence
-score (`0.930` vs. `0.905` on frame 52, and `0.934` vs. `0.926` on frame 54). Because the
-pipeline blindly saves `predictions[0]`, the camera whips left to the audience, and even
-the smoothed path gets yanked off the model.
+On frames 52 and 54 of the Ami Paris walk, YOLOv10 gives a seated guest a slightly
+higher score than the model. The pipeline saves `predictions[0]`, so the guest becomes
+the camera's target twice.
+
+The crop drifts furthest on **frame 53**, where YOLO picks the right person. The
+Gaussian average gives both neighbors enough weight to pull a 203-pixel-wide crop
+124 pixels left of where it would land with both boxes fixed.
+
+<ReviewFigure client:visible />
 
 Instead of chasing a tracker that never slips, I built a small back-office review screen
 around `ImageWithBoundingBox`. It supports creating, editing, copying, and deleting boxes

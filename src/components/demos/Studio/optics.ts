@@ -14,18 +14,26 @@ export type VogelTap = {
   readonly radius: number
 }
 
+export type Lens = { readonly focusNorm: number; readonly fNumber: number }
+
+function blurPerScreen(fNumber: number) {
+  return (22 / fNumber) * 1.4
+}
+
+export function sharpRows({ focusNorm, fNumber }: Lens) {
+  const reach = SKIP_COC_THRESHOLD / blurPerScreen(fNumber)
+  return [Math.max(0, focusNorm - reach), Math.min(1, focusNorm + reach)] as const
+}
+
 /**
  * Signed circle of confusion (in pixels) along a tilted screen plane.
  * Negative values are closer than the focal plane (near/bottom); positive values
  * are farther than the focal plane (far/top). Matches `scene_col.a` in `SCENE_WGSL`.
  */
-export function computeSignedCoc(
-  yNorm: number,
-  options: { readonly focusNorm: number; readonly fNumber: number },
-): number {
+export function computeSignedCoc(yNorm: number, options: Lens): number {
   const depthDelta = options.focusNorm - yNorm
-  const apertureScale = 22 / options.fNumber
-  return depthDelta * apertureScale * 1.4
+  // Keep exact threshold hits (e.g. 5% at f/2.2) on the inclusive side of 0.7 px.
+  return +(depthDelta * blurPerScreen(options.fNumber)).toFixed(10)
 }
 
 /**

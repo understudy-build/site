@@ -16,7 +16,7 @@ Firstly, you should probably not build one from scratch. Instead, you should pro
 Secondly, to give credits where they're due, the datepicker we're gonna build has been inspired in some ways by [Mantine UI](https://mantine.dev/dates/date-picker/) on the technical side and on the design side by the datepicker I have been building at my day job _*(I'm a design system engineer at the moment)*_ with the help of [Sylvie NGuyen](https://www.linkedin.com/in/ssilbing/).
 But we're still going to build something a little bit different tho!
 
-Thirdly, we will build our datepicker with the following stuff: [React](https://reactjs.org/), [HeadlessUI](https://headlessui.com/), [tailwindcss](https://tailwindcss.com/) and [framer-motion](https://www.framer.com/motion/).
+Thirdly, we will build our datepicker with the following stuff: [React](https://reactjs.org/), [HeadlessUI](https://headlessui.com/), [tailwindcss](https://tailwindcss.com/) and [Motion](https://motion.dev/).
 And because this blog has a fancy dark mode, the datepicker will have one as well!
 
 ## What we're going to build
@@ -774,12 +774,12 @@ export const handleYearChange = (currentDate: Date, nextYear: number) => {
 Finally, the animations! Where we get to add that finishing touch that makes the component truly nice to use.
 You might have noticed in the views components that they were wrapped by what I called an `AnimatedViewWrapper`.
 
-This component uses framer-motion to handle both the slide animations and the drag gesture handling.
+Motion handles the slide animations and drag gestures.
 
 ```tsx title="AnimatedViewWrapper.tsx"
 import type { ReactNode } from 'react'
-import type { PanInfo } from 'framer-motion'
-import { AnimatePresence, motion } from 'framer-motion'
+import type { PanInfo } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 
 import type { State } from '../../Provider/Provider.types'
 import { useIsMobile } from '../../../utils'
@@ -873,15 +873,14 @@ export function AnimatedViewWrapper({
 
 ### Slide animations
 
-The slide animations use the `AnimatePresence` component from framer-motion to make the component children
+The slide animations use the `AnimatePresence` component from Motion to make the component children
 animate from left to right when the `slideDir` is `left` and the other way around when the `slideDir`
 is `right`. It handles both entering and exiting animations thanks to the variants we provide to the
 `motion.div` component.
 
 The `none` direction is used to prevent any sliding animations when we don't need it.
 
-It's very similar to the animations documented within the [framer-motion documentation](https://www.framer.com/docs/animate-presence/##exit-animations)
-and here again, we don't do anything particularly complicated, framer-motion does all the heavy lifting for us.
+See [AnimatePresence](https://motion.dev/docs/react-animate-presence) for more examples.
 
 ### Drag gestures
 
@@ -905,8 +904,7 @@ in the days and years views like so:
 The trick is then really simple: on the dragEnd event, we trigger the slide animations which
 give the impression of one nice motion from the drag to the slide!
 
-Here again, framer-motion does the heavy lifting for us and we didn't invent anything new,
-just followed their [drag documentation](https://www.framer.com/docs/gestures/#drag).
+See [drag gestures in Motion](https://motion.dev/docs/react-drag) for the full set of options.
 
 Congrats on making it to the end of this very long post,
 I hope you liked it!

@@ -8,17 +8,14 @@ categories:
 locale: 'en'
 ---
 
+import { HierarchyFigure } from '~/components/demos/Enforcement/HierarchyFigure'
+import { TriageFigure } from '~/components/demos/Enforcement/TriageFigure'
+
 In [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust), I argued that once coding agents write and check code well enough, shipping speed depends on how much of their work you trust without reading every line.
 
-Piling more rules into `AGENTS.md` stops working fast. Asking senior engineers to squint harder at diffs just puts the bottleneck right back on people. What helps is moving each rule as early and as cheap as it can go, from human review up into checks and shared building blocks.
+Piling more rules into `AGENTS.md` stops working fast. Asking senior engineers to squint harder at diffs just puts the bottleneck right back on people. What helps is moving each rule as early and as cheap as it can go, from human review into checks and shared building blocks.
 
-```txt
-1. Foundations            prevents the mistake        built once
-2. Deterministic checks   catches it on every edit    seconds
-3. Context                guides the first attempt    tokens, probabilistic
-4. Agentic verification   proves runtime behavior     minutes, probabilistic
-5. Human review           judges what checks cannot   hours
-```
+<HierarchyFigure client:visible />
 
 ## The hierarchy
 
@@ -52,28 +49,15 @@ Agentic verification sits between CI and human review. A repo-level verification
 
 ### Human review
 
-Human review is the slowest layer in the stack. Once the four layers above handle the mechanical checks, reviewers can spend their time on what a script cannot judge: product trade-offs, domain edge cases, security boundaries, and whether a change still fits the rest of the codebase.
+Human review is the slowest layer in the stack. Once the first four layers handle the mechanical checks, reviewers can spend their time on what a script cannot judge: product trade-offs, domain edge cases, security boundaries, and whether a change still fits the rest of the codebase.
 
-Review also feeds the layers above it. When I catch myself leaving the same mechanical comment twice, that is usually a sign it belongs in a check or a shared helper.
+Review also feeds the other layers. When I catch myself leaving the same mechanical comment twice, that is usually a sign it belongs in a check or a shared helper.
 
 ## Triage order and ratchets
 
-When an agent breaks a convention or a bug slips through, my first instinct is usually to add another stern sentence to `AGENTS.md`. Walking the hierarchy from top to bottom works better:
+When an agent breaks a convention or a bug slips through, my first instinct is usually to add another stern sentence to `AGENTS.md`. Starting at the base of the pyramid works better:
 
-```mermaid
-flowchart TD
-    accTitle: Triage order for a new rule
-    accDescr: Each correction is triaged from cheapest to most expensive enforcement. First check if a building block or type prevents it. If not, check if a linter, boundary check, or test can catch it deterministically; if legacy code already breaks the rule, ship the check behind a ratchet. If static checks cannot decide it, check whether an agentic verification step can prove it at runtime. Otherwise keep it in context as guidance or leave it to human review.
-    corr["Mistake or repeated<br/>review comment"] --> found{"Can a building block<br/>or type prevent it?"}
-    found -->|Yes| build["Update the foundation"]
-    found -->|No| det{"Can a linter, boundary check,<br/>or test decide it?"}
-    det -->|Yes| legacy{"Does existing code<br/>already break it?"}
-    legacy -->|Yes| ratchet["Ship check behind a ratchet<br/>(fail new violations only)"]
-    legacy -->|No| check["Add blocking CI check"]
-    det -->|No| agent{"Can an agent prove it<br/>against the running app?"}
-    agent -->|Yes| verify["Add to verification skill"]
-    agent -->|No| rest["Keep in context recipe<br/>or human review"]
-```
+<TriageFigure />
 
 In a mature codebase, existing code almost always breaks any new rule you want to add. Waiting to clean up hundreds of files before turning on a check means the rule stays in Markdown forever.
 
@@ -100,10 +84,12 @@ A couple of details kept the checks from going stale:
 
 The nice part came after the bulk migration finished. Because CI blocks raw strings, new features ship translated by default. Any engineer's agent hits the lint error and adds the translations itself, without anyone chasing down teams who never heard about the i18n project.
 
-## When not to push a rule up
+<span id="when-not-to-push-a-rule-up" />
 
-Moving a rule up the hierarchy has a cost. Every deterministic check carries false positives and maintenance work, and a rigid abstraction that does not fit every caller creates friction of its own.
+## When to leave a rule to human judgment
+
+Moving a rule into code has a cost. Every deterministic check carries false positives and maintenance work, and a rigid abstraction that does not fit every caller creates friction of its own.
 
 When you cram a fuzzy judgment call into a lint rule, agents do not write better code. They burn turns fighting the linter, reach for disable comments, or contort clean code just to get a green check.
 
-Push up rules with sharp edges: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in guides and human review until you can write them down without a pile of exceptions. Earning trust in an agent-heavy codebase is mostly just moving those clear-cut rules up one by one, and knowing when to stop.
+Automate rules with sharp edges: imports, types, forbidden APIs, schema contracts, untranslated strings. Leave product judgment, semantic accuracy, and architectural taste in guides and human review until you can write them down without a pile of exceptions. Earning trust in an agent-heavy codebase is mostly just moving those clear-cut rules into code one by one, and knowing when to stop.

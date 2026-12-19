@@ -138,9 +138,5 @@ export default {
   ),
 } satisfies Meta<Args>
 export const Flowchart: StoryObj<Args> = {
-  args: { initial: 'One tab, two destinations' },
+  args: { initial: examples[0].title },
 }
-export const Sequence: StoryObj<Args> = {
-  args: { initial: 'Both requests land on the PR build' },
-}
-export const States: StoryObj<Args> = { args: { initial: 'Payment machine lifecycle' } }

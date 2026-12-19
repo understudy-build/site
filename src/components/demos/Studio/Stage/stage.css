@@ -1,0 +1,384 @@
+.camera-stage {
+  --hair: #353535;
+  --subtle: #bcb9b3;
+  color: #f4f1e8;
+  background: #121214;
+  color-scheme: dark;
+  container-type: inline-size;
+  font:
+    12px/1.5 var(--font-jetbrains),
+    monospace;
+  font-variant-numeric: tabular-nums;
+  margin: 2rem 0;
+  border: 1px solid #444;
+  scroll-margin-top: 5rem;
+  user-select: none;
+}
+.camera-stage button {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.camera-stage button:focus-visible,
+.stage-tracks:focus-within {
+  outline: 2px solid var(--accent-on-dark);
+  outline-offset: 2px;
+}
+.stage-tools,
+.stage-readout,
+.stage-transport,
+.stage-tools [role='group'] {
+  display: flex;
+  align-items: center;
+}
+.stage-tools {
+  border-bottom: 1px solid var(--hair);
+  gap: 10px;
+  padding: 8px 16px;
+}
+.stage-tools strong {
+  letter-spacing: 0.03em;
+  margin-right: auto;
+}
+.stage-tools strong span,
+.stage-tools button,
+.stage-tip,
+.stage-readout span {
+  color: var(--subtle);
+}
+.stage-tools button {
+  padding: 5px 10px;
+  min-height: 34px;
+}
+.stage-tools button:hover {
+  color: white;
+}
+.stage-tools button[aria-pressed='true'] {
+  color: var(--accent-on-dark);
+  background: var(--accent-soft);
+}
+.stage-field {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 50%, #21201f, #101011 85%);
+}
+.stage-scene {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+.stage-scene:active {
+  cursor: grabbing;
+}
+.stage-scene svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stage-scene button {
+  position: absolute;
+  background: transparent;
+  border: 0;
+}
+.stage-scene .orbit-pad {
+  inset: 2px;
+  pointer-events: none;
+}
+.stage-scene [data-handle] {
+  cursor: move;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.stage-scene [data-handle]:hover {
+  border: 1px dashed #fff8;
+}
+.stage-frame,
+.monitor-label {
+  position: absolute;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.stage-frame {
+  left: 4%;
+  top: 5%;
+  color: #c3bdb7;
+  pointer-events: none;
+}
+.stage-monitor {
+  position: absolute;
+  right: 4%;
+  top: 7%;
+  width: 21.5%;
+  display: block;
+  box-shadow: 0 6px 26px #0005;
+  outline: 1px solid #65615b;
+  container-type: inline-size;
+}
+.stage-monitor:hover {
+  outline-color: var(--accent);
+}
+.monitor-label {
+  font-size: clamp(8px, 6cqw, 11px);
+  bottom: calc(100% + 6px);
+  right: 0;
+  color: #e5ded2;
+  white-space: nowrap;
+}
+.film {
+  display: block;
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: radial-gradient(#393637, #131313 93%);
+}
+.film-page {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  aspect-ratio: 1.6;
+  border-radius: 1.25% / 2%;
+  overflow: hidden;
+  background: url('/img/demos/stage-dark.jpg') center/cover;
+  box-shadow:
+    0 0 0 0.11cqw #777,
+    0 1.6cqw 2cqw #0009;
+}
+.film-light,
+.film-caret {
+  position: absolute;
+  inset: 0;
+  background: url('/img/demos/stage-light.jpg') center/cover;
+}
+.film-caret {
+  background: var(--accent);
+  width: 0.32cqw;
+  box-shadow: 0 0 1cqw var(--accent);
+}
+.film::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, #170e043b 84%, #0007);
+}
+.stage-field[data-monitor='false'][data-left='true'] .stage-monitor {
+  right: auto;
+  left: 4%;
+}
+.stage-field[data-monitor='false'][data-left='true'] .stage-frame {
+  top: auto;
+  bottom: 2%;
+}
+.stage-field[data-monitor='true'] .stage-scene {
+  visibility: hidden;
+}
+.stage-field[data-monitor='true'] .stage-monitor {
+  inset: 0;
+  width: 100%;
+  background: #090909;
+  outline-offset: -2px;
+}
+.stage-field[data-monitor='true'] .monitor-label {
+  bottom: auto;
+  top: 4%;
+  background: #101010db;
+  padding: 6px 10px;
+  right: 3%;
+}
+.stage-field[data-monitor='true'] .stage-frame {
+  background: #101010db;
+  padding: 6px 10px;
+  top: 4%;
+  left: 3%;
+}
+.stage-readout {
+  justify-content: space-between;
+  gap: 4px;
+  padding: 12px 4%;
+  border-block: 1px solid var(--hair);
+  background: #19191a;
+}
+.stage-readout b {
+  color: #fff;
+  font-weight: 500;
+}
+.stage-readout span:first-child b {
+  color: var(--accent-on-dark);
+}
+.stage-transport {
+  padding: 16px 5% 8px 3%;
+  gap: 3%;
+}
+.stage-play {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #69635d;
+}
+.stage-play:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.stage-play svg {
+  color: var(--accent);
+}
+.stage-timeline {
+  display: flex;
+  align-items: flex-end;
+  gap: 3%;
+  flex: 1;
+  min-width: 0;
+}
+.track-names {
+  font-size: 11px;
+  display: grid;
+  gap: 12px;
+  color: var(--subtle);
+  padding-bottom: 7px;
+}
+.stage-tracks {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 80px;
+  background: repeating-linear-gradient(90deg, #ffffff12 0 1px, transparent 1px 3.125%)
+    bottom/100% 58px no-repeat;
+}
+.stage-tracks svg {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 58px;
+}
+.stage-head {
+  position: absolute;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: var(--accent);
+}
+.stage-head::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+.stage-ruler span {
+  position: absolute;
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--subtle);
+  transform: translateX(-50%);
+}
+.stage-tracks input {
+  position: absolute;
+  inset: 0 -8px;
+  width: calc(100% + 16px);
+  height: 100%;
+  margin: 0;
+  cursor: ew-resize;
+  opacity: 0;
+}
+.stage-tip,
+.camera-stage figcaption {
+  padding: 10px 4% 14px;
+}
+.camera-stage figcaption {
+  border-top: 1px solid var(--hair);
+  color: #e2dfda;
+  background: #19191a;
+}
+@container (max-width:620px) {
+  .stage-tools {
+    padding: 6px;
+    gap: 2px;
+  }
+  .stage-tools button {
+    padding-inline: 7px;
+  }
+  .stage-tools strong span {
+    display: none;
+  }
+  .stage-readout {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    font-size: 11px;
+  }
+  .stage-readout span:nth-child(even) {
+    text-align: right;
+  }
+  .stage-frame {
+    font-size: 9px;
+  }
+  .stage-monitor {
+    top: 12%;
+    width: 25%;
+  }
+  .stage-note text:last-child {
+    display: none;
+  }
+  .stage-note text:first-of-type {
+    font-size: 22px;
+  }
+  .stage-ruler span:nth-child(even) {
+    display: none;
+  }
+  .stage-play {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+  .stage-transport {
+    padding-top: 10px;
+  }
+  .track-names {
+    font-size: 10px;
+  }
+}
+@container (max-width:390px) {
+  .stage-note text:first-of-type {
+    font-size: 26px;
+  }
+  .stage-note[data-label='Frame'] {
+    display: none;
+  }
+  .stage-tools {
+    font-size: 11px;
+  }
+  .stage-frame {
+    font-size: 8px;
+  }
+  .stage-readout {
+    font-size: 10px;
+  }
+  .stage-monitor {
+    top: 15%;
+  }
+  .stage-tip,
+  .camera-stage figcaption {
+    font-size: 11px;
+  }
+}
+
+.film-blur {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(black, transparent 46%, transparent 54%, black);
+}
+.film-blur + .film-blur {
+  mask-image: linear-gradient(black, transparent 26%, transparent 74%, black);
+}
+.stage-scene button[data-handle]:focus-visible {
+  background: var(--accent-soft);
+  outline: 1px dashed white;
+}

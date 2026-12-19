@@ -202,7 +202,7 @@ Our icon component is a purely decorative one that serves as a visual indicator 
 in its closed state.
 
 ```tsx title="Accordion.Icon.tsx"
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ComponentProps, forwardRef } from 'react'
 import { ChevronDownIcon } from '@heroicons/react/24/solid'
 import clsx from 'clsx'
@@ -239,7 +239,7 @@ Our panel component is fairly simple as well. It contains the elements that we w
 based on the open/closed state of our accordion. Therefore, in our implementation, it's just a subscriber to our shared state with an animated open/close behavior.
 
 ```tsx title="Accordion.Panel.tsx"
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ComponentProps, forwardRef } from 'react'
 import clsx from 'clsx'
 

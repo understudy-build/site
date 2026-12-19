@@ -29,7 +29,7 @@ function diagram(title = 'Request flow') {
   ])
 }
 
-function chart(name = 'BarChart') {
+function component(name: string) {
   return { type: 'mdxJsxFlowElement', name, attributes: [], children: [] }
 }
 
@@ -61,10 +61,11 @@ describe('figures', () => {
   })
 
   it('captions a Mermaid diagram with its title', () => {
-    const [title] = diagram().children![0].children!
-    expect(run(diagram())).toEqual([
-      figure('01', diagram(), title.children!, ['diagram']),
-    ])
+    const [drawing] = run(diagram())
+    expect(drawing.properties).toEqual({ id: 'fig-01', className: ['diagram'] })
+    expect(drawing.children?.at(-1)).toEqual(
+      element('figcaption', {}, [text('Request flow')]),
+    )
   })
 
   it('numbers figures in document order, including nested ones', () => {
@@ -76,15 +77,15 @@ describe('figures', () => {
     expect(section.children?.[0].properties?.id).toBe('fig-02')
   })
 
-  it('numbers a chart component in sequence with the other figures', () => {
-    const [, numbered] = run(element('p', {}, [image()]), chart())
+  it.each(['BarChart', 'TreeFigure'])('numbers %s alongside images', (name) => {
+    const [, numbered] = run(element('p', {}, [image()]), component(name))
     expect(numbered.attributes).toEqual([
       { type: 'mdxJsxAttribute', name: 'figure', value: '02' },
     ])
   })
 
   it('leaves other components unnumbered', () => {
-    expect(run(chart('Callout'))).toEqual([chart('Callout')])
+    expect(run(component('Callout'))).toEqual([component('Callout')])
   })
 
   it('leaves an image that shares its paragraph with text', () => {

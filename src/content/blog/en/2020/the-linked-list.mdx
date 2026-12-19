@@ -8,41 +8,27 @@ locale: 'en'
 ogImage: '/img/thumbnail-linked-list.png'
 ---
 
+import { ListFigure } from '~/components/demos/LinkedList/ListFigure'
+
 ## What is a Linked List?
 
-A linked list is a series of nodes where each node points to the following node in the list. Each node must therefore have at least a data field and a pointer / reference to the next node in the list.
+A linked list stores data in nodes. Each node holds a value and a reference called `next`. The first node is the **head** and the last is the **tail**.
 
-A linked list also has a HEAD node and a TAIL node. The HEAD is the entry point of the linked list whereas the TAIL is the last node of the list.
+In a **singly linked list**, follow `next` from the head to visit each node in order. Here, A leads to B, B leads to C, and C's `next` is `null`. That's where the walk stops.
 
-There are three common types of linked list:
+<ListFigure client:visible links="singly" />
 
-- Singly Linked List
+A **doubly linked list** adds a second reference, `prev`. From B, follow `prev` to return to A. From A, following `prev` gives you `null`.
 
-The singly linked list is the simplest linked list as the nodes only have one pointer / reference to the next node in the list.
+<ListFigure client:visible links="doubly" />
 
-![A singly linked list](~/assets/singly-linked-list.jpg)
+Either list can be **circular**. In a circular singly linked list, the tail points back to the head. Take three steps from A and you're back at A. A loop that waits for `null` would run forever.
 
-- Doubly Linked List
+<ListFigure client:visible links="singly" circular />
 
-In the doubly linked list, the list nodes have two references / pointers. One to the previous node and one to the next node.
+A circular doubly linked list closes the loop in both directions. From A, you can reach C in one step with `prev` or two steps with `next`.
 
-![A doubly linked list](~/assets/doubly-linked-list.jpg)
-
-- Circular Linked List
-
-Circular linked list can be singly or doubly:
-
-1. Circular Singly Linked List
-
-In the circular singly linked list, the TAIL has a reference / pointer to the HEAD.
-
-![A circular singly linked list](~/assets/circular-singly-linked-list.jpg)
-
-2. Circular Doubly Linked List
-
-In the circular doubly linked list, the TAIL has a reference to the HEAD and the HEAD has a previous node reference to the TAIL.
-
-![A circular doubly linked list](~/assets/circular-doubly-linked-list.jpg)
+<ListFigure client:visible links="doubly" circular />
 
 ### Benefits
 

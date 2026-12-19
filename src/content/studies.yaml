@@ -1,4 +1,8 @@
-# Each study is a card on the home page that links out, in this order.
+# Each study is a card on the home page that links out.
+- id: figure
+  description: Draw technical illustrations in SVG. Scales, arrows and measurements follow the geometry as it changes.
+  categories: [OSS, Data Visualization]
+  url: https://github.com/understudy-build/figure
 - id: mini-fsm
   description: A minimal finite state machine over TypeScript tagged unions, with React, Vue, Solid and Svelte adapters.
   categories: [OSS, Architecture]
