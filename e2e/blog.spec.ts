@@ -34,6 +34,35 @@ test('posts remain readable and navigable without JavaScript', async ({ browser 
   await context.close()
 })
 
+test('site logos stay beside the first word of a wrapped link', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/blog/2026/the-joy-of-building-something-you-find-beautiful')
+  const link = page.getByRole('link', {
+    name: 'Linear’s announcement video',
+    exact: true,
+  })
+  await expect(link).toHaveAttribute(
+    'href',
+    'https://x.com/linear/status/2131091159145697612',
+  )
+  const logo = link.locator('svg')
+  await expect(logo).toBeVisible()
+  await expect(logo).toHaveAttribute('aria-hidden', 'true')
+  await page.evaluate(() => document.fonts.ready)
+  const aligned = await link.evaluate((anchor) => {
+    const icon = anchor.querySelector('svg')!.getBoundingClientRect()
+    const label = document.createRange()
+    label.selectNodeContents(anchor.lastChild!)
+    const firstLine = label.getClientRects()[0]!
+    return (
+      icon.right <= firstLine.left &&
+      icon.bottom > firstLine.top &&
+      icon.top < firstLine.bottom
+    )
+  })
+  expect(aligned).toBe(true)
+})
+
 test('accordion demo becomes interactive when scrolled into view', async ({ page }) => {
   await page.goto('/')
   await page

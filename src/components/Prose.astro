@@ -1,6 +1,7 @@
 ---
 import type { render } from 'astro:content'
 import FigureImage from '~/components/FigureImage.astro'
+import ProseLink from '~/components/ProseLink.astro'
 import { UI_STRINGS, type SiteLocale } from '~/lib/site'
 
 // Renders a post body, with a copy button on each code block and working
@@ -19,7 +20,7 @@ const ui = UI_STRINGS[locale]
   data-copied={ui.copied}
   data-copy-failed={ui.copyFailed}
 >
-  <Content components={{ img: FigureImage }} />
+  <Content components={{ a: ProseLink, img: FigureImage }} />
 </div>
 <script>
   document.addEventListener('astro:page-load', () => {

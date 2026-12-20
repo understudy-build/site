@@ -313,6 +313,28 @@
   text-decoration-color: var(--accent);
 }
 
+/* Reserve space on the first line so the logo wraps with the first word. */
+.prose .site-link {
+  position: relative;
+  padding-inline-start: 1.55em;
+}
+
+.prose .site-link > svg {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.02em;
+  width: 1.28em;
+  height: 1.28em;
+  padding: 0.15em;
+  border-radius: 0.2em;
+  background: var(--accent-soft);
+}
+
+.prose .site-link:is(:hover, :focus-visible) > svg {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 .prose strong:not(:where(.not-prose, .not-prose *)) {
   font-weight: 700;
 }

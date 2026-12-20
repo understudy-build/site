@@ -1,0 +1,14 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+import { linkLogo } from './linkLogo'
+
+type Props = HTMLAttributes<'a'>
+
+const { class: className, ...attrs } = Astro.props
+const Logo = linkLogo(attrs.href)
+const classes = [className, { 'site-link': Logo }]
+---
+
+{/* Keep spaces out of inline links, especially before punctuation. */}
+{/* prettier-ignore */}
+<a {...attrs} class:list={classes}>{Logo && <Logo aria-hidden="true" />}<slot /></a>
