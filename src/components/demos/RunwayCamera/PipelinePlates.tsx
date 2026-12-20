@@ -8,16 +8,16 @@ import { WALK_DEMO_META, WALK_FRAMES } from './runwayData'
 import { walkCenters } from './walk'
 
 const { width, height, targetWidth, cols, rows, spriteUrl } = WALK_DEMO_META
-const frame = WALK_FRAMES[31]
-const chosen = frame.boxes[frame.correctedBoxIndex]
+export const frame = WALK_FRAMES[31]
+export const chosen = frame.boxes[frame.correctedBoxIndex]
 const centers = gaussianSmoothing(walkCenters(() => true))
-const left = getCropLeft(centers[frame.index], targetWidth)
-const right = left + targetWidth
-const gold = '#f6d195'
-const ivory = '#f3efe6'
+export const left = getCropLeft(centers[frame.index], targetWidth)
+export const right = left + targetWidth
+export const gold = '#f6d195'
+export const ivory = '#f3efe6'
 const purple = 'var(--accent-on-dark)'
 const accent = 'var(--accent)'
-const dark = '#151516'
+export const dark = '#151516'
 
 const grid = Array.from(
   { length: 49 },

@@ -32,6 +32,12 @@ For a static drawing, omit `client:visible` as in `<StudioFigure mode="native" /
 
 The homepage renders the study drawings at build time. Add a drawing keyed by the study ID in `src/components/StudyDrawing.tsx`. The page uses `motion/mini` for pointer and keyboard animation.
 
+### Social cards
+
+A post gets its own `og:image` when `src/og/index.ts` maps its slug to a drawing. The build renders each drawing with Figure onto a 1200 by 630 card at `/og/<slug>.png`, and its `label` becomes the image's alt text. A post with no drawing uses the site card.
+
+Export an `Image` from a file in `src/og/`: the `marks` in any units, and a `viewBox` only to show less than their frame. X scales the card to less than half its size, so keep to five labels of about 15 units in a 600-unit-wide drawing. `pnpm dev` serves the card at its URL.
+
 ### Code blocks
 
 Fenced code blocks take a few extras:

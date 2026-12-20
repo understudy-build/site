@@ -13,7 +13,6 @@ const blog = defineCollection({
     categories: z.array(z.enum(CATEGORY_NAMES)),
     locale: z.enum(['en', 'fr']),
     translationKey: z.string().optional(),
-    ogImage: z.string().optional(),
     draft: z.boolean().optional().default(false),
   }),
 })

@@ -12,16 +12,16 @@ const entries = [
 ] as const
 
 // Match hashingFn in the article, including UTF-16 code units.
-function hash(key: string) {
+export function hash(key: string) {
   let sum = 0
   for (let i = 0; i < key.length; i++) sum += key.charCodeAt(i)
   return { sum, index: (3 * sum) % size }
 }
 
-const buckets = Array.from({ length: size }, (_, i) =>
+export const buckets = Array.from({ length: size }, (_, i) =>
   entries.filter(([key]) => hash(key).index === i),
 )
-function cell(index: number): Fig.Point {
+export function cell(index: number): Fig.Point {
   return [38 + (index % 8) * 24, 42 + Math.floor(index / 8) * 24]
 }
 

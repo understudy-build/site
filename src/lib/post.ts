@@ -12,7 +12,6 @@ export interface BlogPostSummary {
   publishedAt: string
   updatedAt?: string
   categories: CategoryName[]
-  ogImage?: string
   translationKey?: string
   readingMinutes: number
   localeLabel: string
@@ -85,7 +84,6 @@ export function toBlogSummary<
       publishedAt: string
       updatedAt?: string
       categories: CategoryName[]
-      ogImage?: string
       translationKey?: string
     }
     id: string
@@ -109,7 +107,6 @@ export function toBlogSummary<
     publishedAt: entry.data.publishedAt,
     updatedAt: entry.data.updatedAt,
     categories: entry.data.categories,
-    ogImage: entry.data.ogImage,
     translationKey: entry.data.translationKey,
     localeLabel: LOCALE_LABELS[locale],
     readingMinutes: readingMinutes(entry.body ?? ''),

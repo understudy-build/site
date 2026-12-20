@@ -11,10 +11,12 @@ import { getAllPosts, getRelatedPosts, getTranslation, type BlogPost } from '~/l
 import { getStudies } from '~/lib/studies'
 import { formatDisplayDate } from '~/lib/date'
 import { UI_STRINGS } from '~/lib/site'
+import { images } from '~/og'
 interface Props {
   post: BlogPost
 }
 const { post } = Astro.props
+const card = images.get(post.slug)
 const allPosts = await getAllPosts()
 const searchPosts = allPosts
   .filter((candidate) => candidate.locale === 'en' && candidate.url !== post.url)
@@ -48,7 +50,8 @@ const hasContents = headings.some((heading) => heading.depth >= 2 && heading.dep
 <BaseLayout
   title={post.title}
   description={post.description}
-  image={post.ogImage}
+  image={card && `/og/${post.slug}.png`}
+  imageAlt={card?.label}
   locale={post.locale}
   ogType="article"
   pathname={post.url}

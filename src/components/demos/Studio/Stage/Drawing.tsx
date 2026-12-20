@@ -15,13 +15,13 @@ import {
 } from './camera'
 
 const accent = 'var(--accent)'
-const gold = '#f5d399'
-const white = '#f4f1e8'
+export const gold = '#f5d399'
+export const white = '#f4f1e8'
 const grid = Array.from(
   { length: 61 },
   (_, i) => `M${i - 30} -30v60M-30 ${i - 30}h60`,
 ).join('')
-const marks = Array.from({ length: 120 }, (_, i) => {
+export const marks = Array.from({ length: 120 }, (_, i) => {
   const t = (i * Math.PI) / 60
   const r = i % 10 === 0 ? 6.36 : i % 5 === 0 ? 6.22 : 6.1
   const at = (d: number) =>
@@ -91,8 +91,8 @@ function Note({
   )
 }
 
-const housing = space.box([1.54, 1.04, 0.79])
-const barrel = space.lathe(
+export const housing = space.box([1.54, 1.04, 0.79])
+export const barrel = space.lathe(
   [
     [0, -0.5],
     [0.44, -0.5],

@@ -48,8 +48,8 @@ function* breadthFirst(node: Node): Generator<Node> {
   }
 }
 
-const nodes = [...breadthFirst(root)]
-const levels = [...new Set(nodes.map(({ at }) => at[1]))]
+export const nodes = [...breadthFirst(root)]
+export const levels = [...new Set(nodes.map(({ at }) => at[1]))]
 const structure = nodes
   .filter((node) => node.children.length)
   .map(
@@ -58,7 +58,7 @@ const structure = nodes
   )
   .join(' ')
 
-const traversals = [
+export const traversals = [
   { title: 'Depth first', short: 'DFS', order: [...depthFirst(root)] },
   { title: 'Breadth first', short: 'BFS', order: nodes },
 ]
