@@ -3,6 +3,7 @@ import type { BlogPostSummary } from '~/lib/post'
 import { formatMonthYear } from '~/lib/date'
 import { UI_STRINGS } from '~/lib/site'
 import { CardTabs } from './CardTabs'
+import { PostDrawing } from './PostDrawing'
 
 type Variant = 'large' | 'compact' | 'featured'
 
@@ -19,6 +20,7 @@ const VARIANTS = {
     body: 'flex min-h-44 flex-1 flex-col p-6',
     heading: 'text-[1.05rem] leading-[1.3]',
     description: 'mt-[0.6rem] text-xs leading-[1.6]',
+    drawing: true,
     Meta: StackedMeta,
   },
   featured: {
@@ -29,6 +31,7 @@ const VARIANTS = {
     body: 'grid flex-1 content-center items-center gap-x-6 gap-y-3 px-6 py-8 text-2xl',
     heading: 'leading-[1.2]',
     description: 'text-xs leading-[1.6]',
+    drawing: true,
     Meta: StackedMeta,
   },
   compact: {
@@ -38,6 +41,7 @@ const VARIANTS = {
     body: 'px-4 py-[0.85rem]',
     heading: 'text-[0.9375rem] leading-[1.3]',
     description: 'mt-1 text-[0.7rem] leading-normal',
+    drawing: false,
     Meta: InlineMeta,
   },
 } as const
@@ -54,6 +58,7 @@ export function PostCard({ post, variant = 'large' }: PostCardProps) {
     >
       <CardTabs categories={post.categories} badge={featured ? 'Latest' : undefined} />
       <div className={clsx('border-line-strong bg-panel border', styles.card)}>
+        {styles.drawing && <PostDrawing slug={post.slug} />}
         <div
           className={clsx('min-w-0', styles.body)}
           // The description sits beside the title only when the title fits its column on one line.

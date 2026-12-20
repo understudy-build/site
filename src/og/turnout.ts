@@ -6,7 +6,8 @@ import {
   type Mark,
   type Point,
 } from '@understudy-build/figure'
-import type { Image } from './png'
+import type { Image } from './image'
+import { along } from './pass'
 
 // A railway turnout in plan. Requests arrive from the left on one track. At the
 // points, the branch curves away from the main line.
@@ -64,10 +65,41 @@ function station(
   ]
 }
 
+// A request rolling along the main line, then onto the branch when `switched`.
+const arc = Array.from({ length: 13 }, (_, i): Point => {
+  const angle = (sweep * i) / 12
+  return [points + radius * Math.sin(angle), -radius + radius * Math.cos(angle)]
+})
+const routes = {
+  main: [
+    [start, 0],
+    [end, 0],
+  ],
+  branch: [[start, 0], ...arc, branch(run, 0)],
+} satisfies Record<string, Point[]>
+/** A request on its way, drawn only while it travels between two moments of the pass. */
+function request(
+  progress: number,
+  { route, from, to }: { route: keyof typeof routes; from: number; to: number },
+): Mark[] {
+  const share = (progress - from) / (to - from)
+  if (share <= 0 || share >= 1) return []
+  const tone = route === 'main' ? 'ink' : 'accent'
+  return [
+    point(along(routes[route], share), {
+      radius: 7,
+      tone,
+      opacity: Math.min(1, share * 12, (1 - share) * 12),
+    }),
+  ]
+}
+
 export const turnout: Image = {
   label:
     'A railway turnout. Requests from the preview tab run along the main line to production. At the points, a rule switches the JavaScript and CSS onto a branch that leads to the PR build.',
-  marks: [
+  // The page's own request runs through to production, then a script takes the branch.
+  seconds: 5,
+  marks: (progress) => [
     path(timbers.join(''), {
       tone: 'muted',
       strokeWidth: 5,
@@ -78,6 +110,8 @@ export const turnout: Image = {
     path(rail(half) + rail(-half), { tone: 'accent', strokeWidth: 2.4 }),
     point([points, half], { radius: 4, tone: 'accent' }),
     point([points, -half], { radius: 4, tone: 'accent' }),
+    ...request(progress, { route: 'main', from: 0.06, to: 0.44 }),
+    ...request(progress, { route: 'branch', from: 0.52, to: 0.94 }),
     text('Preview tab', {
       at: [start, -reach - 16],
       attrs: { 'text-anchor': 'start', 'font-size': 17 },

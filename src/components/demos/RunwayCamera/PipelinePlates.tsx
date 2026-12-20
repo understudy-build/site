@@ -4,20 +4,17 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useId, type ReactNode } from 'react'
 import { useHydrated } from '~/hooks/useHydrated'
 import { gaussianSmoothing, getCropLeft } from './camera'
-import { WALK_DEMO_META, WALK_FRAMES } from './runwayData'
+import { dark, frame, gold, ivory } from './plates'
+import { WALK_DEMO_META } from './runwayData'
 import { walkCenters } from './walk'
 
 const { width, height, targetWidth, cols, rows, spriteUrl } = WALK_DEMO_META
-export const frame = WALK_FRAMES[31]
-export const chosen = frame.boxes[frame.correctedBoxIndex]
+const chosen = frame.boxes[frame.correctedBoxIndex]
 const centers = gaussianSmoothing(walkCenters(() => true))
-export const left = getCropLeft(centers[frame.index], targetWidth)
-export const right = left + targetWidth
-export const gold = '#f6d195'
-export const ivory = '#f3efe6'
+const left = getCropLeft(centers[frame.index], targetWidth)
+const right = left + targetWidth
 const purple = 'var(--accent-on-dark)'
 const accent = 'var(--accent)'
-export const dark = '#151516'
 
 const grid = Array.from(
   { length: 49 },

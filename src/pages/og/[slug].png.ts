@@ -1,5 +1,5 @@
 import type { APIRoute, InferGetStaticPropsType } from 'astro'
-import { images } from '~/og'
+import { images } from '~/og/images'
 import { png } from '~/og/png'
 
 export function getStaticPaths() {

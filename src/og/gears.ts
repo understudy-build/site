@@ -1,5 +1,13 @@
-import { path, polar, text, turn, type Mark, type Point } from '@understudy-build/figure'
-import type { Image } from './png'
+import {
+  group,
+  path,
+  polar,
+  text,
+  turn,
+  type Mark,
+  type Point,
+} from '@understudy-build/figure'
+import type { Image } from './image'
 import { head, line, ring } from './shapes'
 
 // A gear train: turn the schema and both sides of the stack turn with it.
@@ -36,7 +44,8 @@ function outline(gear: Gear) {
   )
 }
 
-function gear(gear: Gear, tone: 'accent' | 'ink'): Mark[] {
+/** A gear turned by a number of its own teeth. */
+function gear(gear: Gear, { tone, by }: { tone: 'accent' | 'ink'; by: number }): Mark {
   const radius = pitch(gear)
   const [x, y] = gear.at
   const holes = Array.from({ length: gear.holes }, (_, i) =>
@@ -45,7 +54,7 @@ function gear(gear: Gear, tone: 'accent' | 'ink'): Mark[] {
       radius * 0.17,
     ),
   ).join('')
-  return [
+  const marks = [
     path(outline(gear), { tone, fill: 'var(--fig-paper)', strokeWidth: 1.8 }),
     ...(tone === 'accent'
       ? [path(outline(gear), { fill: 'var(--fig-accent)', stroke: 'none', opacity: 0.2 })]
@@ -62,6 +71,8 @@ function gear(gear: Gear, tone: 'accent' | 'ink'): Mark[] {
       strokeWidth: 1.5,
     }),
   ]
+  const degrees = (by / gear.teeth) * 360
+  return group(marks, { transform: `rotate(${degrees.toFixed(2)} ${x} ${y})` })
 }
 
 // The way a gear turns, as an arc over its top. Neighbours turn opposite ways.
@@ -84,15 +95,18 @@ const name = { 'font-size': 17 }
 export const gears: Image = {
   label:
     'Three meshed gears. The GraphQL schema in the middle drives the server types on one side and the client hooks on the other, so both turn whenever it does.',
-  marks: [
+  // Meshed teeth pass one for one. The keyways line up again once the schema has made two
+  // turns, and the smaller gears three.
+  seconds: 16,
+  marks: (progress) => [
     path(`M${-reach - 96} 0H${reach + 96}`, {
       tone: 'muted',
       opacity: 0.5,
       attrs: { 'stroke-dasharray': '12 4 2 4' },
     }),
-    ...gear(left, 'ink'),
-    ...gear(right, 'ink'),
-    ...gear(drive, 'accent'),
+    gear(left, { tone: 'ink', by: -progress * 2 * drive.teeth }),
+    gear(right, { tone: 'ink', by: -progress * 2 * drive.teeth }),
+    gear(drive, { tone: 'accent', by: progress * 2 * drive.teeth }),
     ...spin(drive, true),
     ...spin(left, false),
     ...spin(right, false),

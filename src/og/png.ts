@@ -1,49 +1,29 @@
 import { resolve } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
-import {
-  check,
-  drawing,
-  element,
-  frame,
-  group,
-  toSvg,
-  type Mark,
-  type Theme,
-  type ViewBox,
-} from '@understudy-build/figure'
-
-/** The drawing on a post's social card. The label is the card's alt text. */
-export interface Image {
-  label: string
-  marks: readonly Mark[]
-  /** The part of the drawing to show. The frame around its marks unless set. */
-  viewBox?: ViewBox
-}
+import { drawing, element, group, toSvg } from '@understudy-build/figure'
+import { theme, view, type Image } from './image'
+import { embedded } from './images'
 
 // The size X, LinkedIn and Slack crop least.
 const WIDTH = 1200
 const HEIGHT = 630
 const MARGIN = 44
 
-// The site's dark theme, as plain values: a PNG has no page CSS to read.
-const theme = {
-  paper: '#131313',
-  ink: '#ececea',
-  muted: '#a6a6a1',
-  accent: '#896cff',
-  guide: 0.33,
-  weight: 1,
-  font: 'JetBrains Mono',
-  halo: 5,
-} satisfies Theme
-
-// A label with no size of its own is set at 15. The size sits on the marks
-// rather than in the theme, because `frame` and `check` cannot see a theme.
-const sized = (marks: readonly Mark[]) => group(marks, { 'font-size': 15 })
-
-/** The labels a reader cannot read whole on the card. */
-export function problems({ marks, viewBox }: Image) {
-  return check([sized(marks)], { viewBox })
+// The custom properties the drawings use beyond Figure's own, at their dark values.
+const tokens = {
+  '--accent-ink': '#120a33',
+  '--panel-2': '#212121',
+  '--queued': '#b19bff',
+  '--delivered': '#75d8b8',
+  '--gate': '#ac98ff',
+  '--review': '#f6d195',
+  '--slab': '#292537',
+  '--slab-back': '#0c0b11',
+  '--lens': '#ac98ff',
+  '--key': '#f5d399',
+  '--pool': '#ffe2af',
+  '--floor': '#121213',
+  '--floor-edge': '#464542',
 }
 
 // resvg reads TrueType only, and the site's font package ships WOFF2. This
@@ -95,22 +75,28 @@ const logo = group(
 )
 
 /** Fit the drawing to the card, whatever units it was drawn in. */
-export function png({ label, marks, viewBox }: Image) {
-  const body = sized(marks)
-  const card = drawing({ viewBox: [0, 0, WIDTH, HEIGHT], label, theme }, [
+export function png(image: Image) {
+  const { body, viewBox } = view(image)
+  const [x, y, width, height] = viewBox
+  const clear = image.logo ?? 0
+  const card = drawing({ viewBox: [0, 0, WIDTH, HEIGHT], label: image.label, theme }, [
     element('svg', {
       attrs: {
         x: MARGIN,
         y: MARGIN,
         width: WIDTH - 2 * MARGIN,
         height: HEIGHT - 2 * MARGIN,
-        viewBox: (viewBox ?? frame([body], { margin: 0 })).join(' '),
+        viewBox: [x - clear, y, width + clear, height].join(' '),
       },
-      children: [body],
+      children: [embedded(image), body],
     }),
     logo,
   ])
-  return new Resvg(toSvg(card), {
+  const svg = Object.entries(tokens).reduce(
+    (text, [name, value]) => text.replaceAll(`var(${name})`, value),
+    toSvg(card),
+  )
+  return new Resvg(svg, {
     fitTo: { mode: 'width', value: WIDTH },
     font: {
       fontFiles: [font],

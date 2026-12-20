@@ -6,8 +6,10 @@ import {
   point,
   text,
   type Mark,
+  type Point,
 } from '@understudy-build/figure'
-import type { Image } from './png'
+import type { Image } from './image'
+import { along, phase, step } from './pass'
 
 // The post's circular doubly linked list: next runs along the upper track and
 // loops back over the top, prev along the lower track and back underneath.
@@ -30,15 +32,34 @@ function link(wraps: boolean, tone: 'accent' | 'muted'): Mark[] {
   ]
 }
 
-function node(name: string, index: number): Mark {
-  const head = index === 0
-  const last = index === nodes.length - 1
+// The corners a `next` pointer runs through, in its node's own coordinates.
+const route = (wraps: boolean): Point[] =>
+  wraps
+    ? [
+        [30, track],
+        [80, track],
+        [80, -66],
+        [-span - 80, -66],
+        [-span - 80, track],
+        [-span - 46, track],
+      ]
+    : [
+        [30, track],
+        [pitch - 46, track],
+      ]
+
+const plain = { tone: 'ink', weight: 1.5, next: 'muted' } as const
+const walked = { tone: 'accent', weight: 2.5, next: 'accent' } as const
+const ends: Record<number, string> = { 0: 'HEAD', [nodes.length - 1]: 'TAIL' }
+const offset = (index: number) => pitch * index - span / 2
+
+/** A node, accented when the walk stands on it. */
+function node(name: string, { index, here }: { index: number; here: boolean }): Mark {
+  const { tone, weight, next } = here ? walked : plain
   return group(
     [
-      ...(head || last
-        ? [text(head ? 'HEAD' : 'TAIL', { at: [0, -44], tone: 'muted' })]
-        : []),
-      ...(head
+      ...(ends[index] ? [text(ends[index], { at: [0, -44], tone: 'muted' })] : []),
+      ...(here
         ? [
             path('M-42 -26H42V26H-42Z', {
               fill: 'var(--fig-accent)',
@@ -47,22 +68,37 @@ function node(name: string, index: number): Mark {
             }),
           ]
         : []),
-      path('M-42 -26H42V26H-42Z', {
-        tone: head ? 'accent' : 'ink',
-        strokeWidth: head ? 2.5 : 1.5,
-      }),
+      path('M-42 -26H42V26H-42Z', { tone, strokeWidth: weight }),
       text(name, { at: [0, 0], attrs: { 'font-size': 24 } }),
       guide([18, -26], { to: [18, 26], opacity: 0.65 }),
       guide([-18, -26], { to: [-18, 26], opacity: 0.65 }),
-      ...link(last, head ? 'accent' : 'muted'),
-      group(link(head, 'muted'), { transform: 'rotate(180)' }),
+      ...link(index === nodes.length - 1, next),
+      group(link(index === 0, 'muted'), { transform: 'rotate(180)' }),
     ],
-    { transform: `translate(${pitch * index - span / 2} 0)` },
+    { transform: `translate(${offset(index)} 0)` },
   )
 }
 
 export const list: Image = {
   label:
     'A circular doubly linked list. Head A points to B, B to tail C, and C back to A. In reverse, C points to B, B to A, and A back to C.',
-  marks: [group(nodes.map(node), { 'font-size': 19 })],
+  seconds: 6,
+  marks: (progress) => {
+    // The walk follows `next` from the head round the list and back to it. A dot carries it
+    // from each node to the one after.
+    const { index: current, part } = step(progress, nodes.length)
+    const leaving = phase(part, [0.5, 0.96])
+    const [x, y] = along(route(current === nodes.length - 1), leaving)
+    return [
+      group(
+        [
+          ...nodes.map((name, index) => node(name, { index, here: index === current })),
+          ...(leaving > 0 && leaving < 1
+            ? [point([x + offset(current), y], { radius: 6, tone: 'accent' })]
+            : []),
+        ],
+        { 'font-size': 19 },
+      ),
+    ]
+  },
 }

@@ -1,5 +1,13 @@
-import { path, projection, text, type Mark, type Point } from '@understudy-build/figure'
-import type { Image } from './png'
+import {
+  group,
+  path,
+  projection,
+  text,
+  type Mark,
+  type Point,
+} from '@understudy-build/figure'
+import type { Image } from './image'
+import { swing } from './pass'
 import { line } from './shapes'
 
 // The post's benchmark as two piles of objects, as tall as the time each
@@ -12,7 +20,7 @@ const gap = 11
 const [wide, deep] = [70, 50]
 const apart = 170
 
-function pile(x: number, count: number, accent: boolean): Mark[] {
+function pile(x: number, { count, accent }: { count: number; accent: boolean }): Mark[] {
   const project = projection({ origin: [x, 0], x: [1, -0.36], y: [1, 0.36], z: [0, -1] })
   const tone = accent ? 'accent' : 'ink'
   return Array.from({ length: count }, (_, i) => {
@@ -30,7 +38,7 @@ function pile(x: number, count: number, accent: boolean): Mark[] {
     return [
       path(line([a, d, c, drop(c), drop(d), drop(a)]) + 'Z', {
         tone,
-        fill: accent ? 'var(--fig-accent)' : '#212121',
+        fill: accent ? 'var(--fig-accent)' : 'var(--panel-2)',
       }),
       path(line([a, b, c, d]) + 'Z', {
         tone,
@@ -61,20 +69,49 @@ function pile(x: number, count: number, accent: boolean): Mark[] {
 const copies = Math.round((times.pure / times.mutable) * pair)
 const name = { 'font-size': 19 }
 const time = { 'font-size': 15 }
+// The benchmark runs again over this share of the pass, on one clock for both piles.
+const run = [0.14, 0.84] as const
+const digits = (ms: number) => String(ms).split('.')[1].length
 
 export const sheets: Image = {
   label: `Two piles of objects. The immutable approach copies its styles object on every step and takes ${times.pure} ms for a page of 1,000 boxes. The mutable one fills two objects in place and takes ${times.mutable} ms.`,
-  marks: [
-    ...pile(-apart, copies, false),
-    ...pile(apart, pair, true),
-    text('Immutable', { at: [-apart, 84], attrs: name }),
-    text(`${times.pure} ms`, { at: [-apart, 110], tone: 'muted', attrs: time }),
-    text('Mutable', { at: [apart, 84], tone: 'accent', attrs: name }),
-    text(`${times.mutable} ms`, { at: [apart, 110], tone: 'muted', attrs: time }),
-    text('main thread time, 1,000 boxes', {
-      at: [0, 146],
-      tone: 'muted',
-      attrs: { 'font-size': 13 },
-    }),
-  ],
+  seconds: 7,
+  marks: (progress) => {
+    // Both piles clear, then grow a sheet at a time as their clocks run. The mutable one is
+    // done almost at once.
+    const elapsed =
+      progress < run[0]
+        ? times.pure
+        : ((progress - run[0]) / (run[1] - run[0])) * times.pure
+    const grown = (total: number, sheets: number) => {
+      const ms = Math.min(elapsed, total)
+      return {
+        count: Math.ceil((ms / total) * sheets),
+        label: `${ms.toFixed(digits(total))} ms`,
+      }
+    }
+    const pure = grown(times.pure, copies)
+    const mutable = grown(times.mutable, pair)
+    return [
+      group(
+        [
+          ...pile(-apart, { count: pure.count, accent: false }),
+          ...pile(apart, { count: mutable.count, accent: true }),
+        ],
+        {
+          opacity:
+            1 - swing(progress, [run[0] - 0.08, run[0] - 0.01, run[0], run[0] + 0.03]),
+        },
+      ),
+      text('Immutable', { at: [-apart, 84], attrs: name }),
+      text(pure.label, { at: [-apart, 110], tone: 'muted', attrs: time }),
+      text('Mutable', { at: [apart, 84], tone: 'accent', attrs: name }),
+      text(mutable.label, { at: [apart, 110], tone: 'muted', attrs: time }),
+      text('main thread time, 1,000 boxes', {
+        at: [0, 146],
+        tone: 'muted',
+        attrs: { 'font-size': 13 },
+      }),
+    ]
+  },
 }

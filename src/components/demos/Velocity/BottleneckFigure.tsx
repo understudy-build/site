@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { LiveFigure } from '~/components/LiveFigure'
 import { useHydrated } from '~/hooks/useHydrated'
 import { Defects } from './Defects'
-import { narrow, wide } from './delivery'
+import { narrow, palette, wide } from './delivery'
 import { arrivalSeconds, direct, eras, tickSeconds } from './flow'
 
 const last = eras.length - 1
@@ -22,10 +22,7 @@ const Drawing = memo(function Drawing({ progress }: { progress: number }) {
     ? narrow(progress)
     : wide(progress)
   return (
-    <div
-      ref={ref}
-      className="[--delivered:#12775f] [--queued:var(--accent)] dark:[--delivered:#75d8b8] dark:[--queued:#b19bff]"
-    >
+    <div ref={ref} className={palette}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-4 @[32rem]:px-6 @[32rem]:pt-6">
         <span className="text-muted tracking-wider uppercase">{arrived} ideas in</span>
         <div className="flex gap-4 font-semibold tabular-nums @[32rem]:text-sm">

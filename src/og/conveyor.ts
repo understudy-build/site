@@ -1,33 +1,27 @@
-import type { Mark } from '@understudy-build/figure'
-import { wide } from '~/components/demos/Velocity/delivery'
-import { eras } from '~/components/demos/Velocity/flow'
-import type { Image } from './png'
+import { group } from '@understudy-build/figure'
+import { palette, wide } from '~/components/demos/Velocity/delivery'
+import { eras, tickSeconds } from '~/components/demos/Velocity/flow'
+import type { Image } from './image'
+import { dissolve, phase } from './pass'
 
-// The figure colors its cubes with two custom properties the post's page sets.
-const colors: Record<string, string> = {
-  'var(--queued)': '#b19bff',
-  'var(--delivered)': '#75d8b8',
-}
+const [, , trust, next] = eras
+const ticks = next.tick - trust.tick
+// The still sits this far into the era. The pass plays the era out, then dissolves into the
+// run-up to the era and plays up to the still again.
+const lead = trust.focus - trust.tick
+const end = 1 - lead / ticks
+const fade = 0.08
 
-function colored(mark: Mark): Mark {
-  return (render) =>
-    mark((tag, { attrs, children }) =>
-      render(tag, {
-        attrs: Object.fromEntries(
-          Object.entries(attrs).map(([name, value]) => [
-            name,
-            typeof value === 'string' ? (colors[value] ?? value) : value,
-          ]),
-        ),
-        children,
-      }),
-    )
-}
-
-const trust = eras[2]
-const { marks, backlog } = wide(trust.focus)
+/** The conveyor at a tick, with the two custom properties its cubes are colored by. */
+const rail = (tick: number) => group(wide(tick).marks, { class: palette })
 
 export const conveyor: Image = {
-  label: `Ideas ride a conveyor through Write, Verify and Trust to Shipped. ${backlog}.`,
-  marks: marks.map(colored),
+  label: `Ideas ride a conveyor through Write, Verify and Trust to Shipped. ${wide(trust.focus).backlog}.`,
+  seconds: ticks * tickSeconds,
+  marks: (progress) => {
+    const tick = trust.tick + ((lead + progress * ticks) % ticks)
+    const incoming = phase(progress, [end - fade, end])
+    if (progress < end - fade || progress >= end) return [rail(tick)]
+    return [dissolve([rail(tick), rail(trust.tick - (end - progress) * ticks)], incoming)]
+  },
 }

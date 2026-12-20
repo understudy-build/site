@@ -13,22 +13,13 @@ import {
   type Pose,
   type XY,
 } from './camera'
+import { barrel, gold, housing, marks, white } from './props'
 
 const accent = 'var(--accent)'
-export const gold = '#f5d399'
-export const white = '#f4f1e8'
 const grid = Array.from(
   { length: 61 },
   (_, i) => `M${i - 30} -30v60M-30 ${i - 30}h60`,
 ).join('')
-export const marks = Array.from({ length: 120 }, (_, i) => {
-  const t = (i * Math.PI) / 60
-  const r = i % 10 === 0 ? 6.36 : i % 5 === 0 ? 6.22 : 6.1
-  const at = (d: number) =>
-    `${(d * Math.cos(t)).toFixed(4)} ${(d * Math.sin(t)).toFixed(4)}`
-  return `M${at(6)}L${at(r)}`
-}).join('')
-
 type View = ReturnType<typeof observer>
 type Rig = ReturnType<typeof camera>
 
@@ -90,19 +81,6 @@ function Note({
     </g>
   )
 }
-
-export const housing = space.box([1.54, 1.04, 0.79])
-export const barrel = space.lathe(
-  [
-    [0, -0.5],
-    [0.44, -0.5],
-    [0.44, -0.34],
-    [0.37, -0.34],
-    [0.37, 0],
-    [0, 0],
-  ],
-  { steps: 20 },
-)
 
 const display: space.Point3[] = [
   [-0.6, -0.34, 0.79],

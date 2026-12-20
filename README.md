@@ -34,9 +34,17 @@ The homepage renders the study drawings at build time. Add a drawing keyed by th
 
 ### Social cards
 
-A post gets its own `og:image` when `src/og/index.ts` maps its slug to a drawing. The build renders each drawing with Figure onto a 1200 by 630 card at `/og/<slug>.png`, and its `label` becomes the image's alt text. A post with no drawing uses the site card.
+A post gets its own `og:image` when `src/og/index.ts` maps its slug to a drawing. The build renders each drawing with Figure onto a 1200 by 630 card at `/og/<slug>.png`, and its `label` becomes the image's alt text. A post with no drawing uses the site card. The homepage shows the same drawing at the top of the post's card, in the page's theme, and plays it while the card is hovered or focused.
 
-Export an `Image` from a file in `src/og/`: the `marks` in any units, and a `viewBox` only to show less than their frame. X scales the card to less than half its size, so keep to five labels of about 15 units in a 600-unit-wide drawing. `pnpm dev` serves the card at its URL.
+Export an `Image` from a file in `src/og/`:
+
+- `marks(progress)` returns the drawing at a moment of its pass, in any units. Moment 0 is the still both cards show, and the pass must run back into it. `src/og/pass.ts` has the timing helpers.
+- `seconds` is how long one pass takes.
+- `viewBox` shows less than the still's frame.
+- `logo` is the room the drawing needs to clear the logo on the social card.
+- Color with Figure's tones so the drawing follows the page's theme. For a color the theme has no name for, set a custom property per theme in a class on the drawing, and add its dark value to `tokens` in `src/og/png.ts`.
+
+The browser loads a drawing's module on the first hover, so the module and what it imports must run there: no Node APIs, and no `.tsx` demo files. A photo is embedded for the still by `src/og/images.ts`, and the drawing refers to it by id. X scales the card to less than half its size, so keep to five labels of about 15 units in a 600-unit-wide drawing. `pnpm dev` serves the card at its URL.
 
 ### Code blocks
 

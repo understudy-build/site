@@ -35,10 +35,12 @@ for (const study of ['figure', 'minimal-map-charts']) {
   })
 }
 
+// The study tests load the top of the page: a smooth scroll to #studies would pull the card
+// from under the pointer mid-hover.
 test('Figure retraces the sphere and fades back to the full drawing on exit', async ({
   page,
 }) => {
-  await page.goto('/#studies')
+  await page.goto('/')
   const card = page.getByRole('link', { name: 'figure', exact: true })
   const sphere = card.locator('[data-sphere]')
   await card.hover()
@@ -66,7 +68,7 @@ test('Figure retraces the sphere and fades back to the full drawing on exit', as
 test('Fx keeps swapping on hover and seats the incoming pane on exit', async ({
   page,
 }) => {
-  await page.goto('/#studies')
+  await page.goto('/')
   const card = page.getByRole('link', { name: 'fx', exact: true })
   const database = card.locator('[data-provider="database"]')
   const memory = card.locator('[data-provider="memory"]')
@@ -94,7 +96,7 @@ test('Fx keeps swapping on hover and seats the incoming pane on exit', async ({
 test('mini-fsm loops around the route and settles on the next node on exit', async ({
   page,
 }) => {
-  await page.goto('/#studies')
+  await page.goto('/')
   const card = page.getByRole('link', { name: 'mini-fsm', exact: true })
   const marker = card.locator('[data-route]')
   const distance = () =>
@@ -116,7 +118,7 @@ test('mini-fsm loops around the route and settles on the next node on exit', asy
 })
 
 test('the globe keeps its longitude between hovers', async ({ page }) => {
-  await page.goto('/#studies')
+  await page.goto('/')
   const card = page
     .getByRole('region', { name: 'Studies' })
     .getByRole('link', { name: 'minimal-map-charts', exact: true })

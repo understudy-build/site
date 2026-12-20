@@ -57,6 +57,7 @@ const ui = UI_STRINGS.en
 
 <script>
   import { animate } from 'motion/mini'
+  import { hover } from '~/og/hover'
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -251,6 +252,8 @@ const ui = UI_STRINGS.en
   }
 
   document.addEventListener('astro:page-load', () => {
+    for (const holder of document.querySelectorAll<HTMLElement>('[data-drawing]'))
+      hover(holder.closest('a')!, holder)
     for (const drawing of document.querySelectorAll('.study-drawing')) {
       const card = drawing.closest('a')!
       const sphere = drawing.querySelector<SVGElement>('[data-sphere]')

@@ -17,6 +17,9 @@ const at = camera.project
 const upright = { x: turn / 4 }
 const accent = 'var(--queued)'
 const shippedColor = 'var(--delivered)'
+/** The classes that set both colors, for whatever element holds the drawing. */
+export const palette =
+  '[--delivered:#12775f] [--queued:var(--accent)] dark:[--delivered:#75d8b8] dark:[--queued:#b19bff]'
 const each = (count: number) => Array.from({ length: count }, (_, i) => i)
 
 const cube = space.box([side, side, side])

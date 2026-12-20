@@ -22,6 +22,44 @@ test('homepage lists the studies, which link out, and the writing', async ({ pag
   ).toHaveCount(0)
 })
 
+test('every post card on the homepage shows the drawing of its social card', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const writing = page.getByRole('region', { name: 'Writing' })
+  const cards = [
+    page.getByRole('link').filter({ hasText: 'Latest' }),
+    ...(await writing.getByRole('link').all()),
+  ]
+  expect(cards.length).toBeGreaterThan(20)
+  for (const card of cards) {
+    // The drawing is decoration: the card keeps its title as its only name.
+    await expect(card.getByRole('img', { includeHidden: true, name: /\S/ })).toBeVisible()
+    await expect(card.getByRole('img')).toHaveCount(0)
+  }
+})
+
+test('a post card plays its drawing while hovered, then returns to its still', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const card = page.getByRole('link', { name: 'The Stack' })
+  const drawing = card.getByRole('img', { includeHidden: true, name: /\S/ })
+  const still = await drawing.screenshot()
+  const resting = async () => (await drawing.screenshot()).equals(still)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await card.hover()
+  expect(await resting()).toBe(true)
+  await page.mouse.move(0, 0)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await card.hover()
+  await expect.poll(resting).toBe(false)
+  await page.mouse.move(0, 0)
+  await expect.poll(resting).toBe(true)
+})
+
 test('posts remain readable and navigable without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
