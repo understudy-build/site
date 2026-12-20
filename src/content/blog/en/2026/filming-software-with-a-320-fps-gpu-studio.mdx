@@ -18,7 +18,7 @@ import {
   StudioPipelineDemo,
 } from '~/components/demos/Studio'
 
-After writing [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust) and [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy), I figured I should test my own advice somewhere I couldn't cheat by reading the code fluently. Over three days in December 2026, I built a tool for filming software in Rust and GPU shaders, two things I had never written before.
+After writing [velocity = f(trust)](/blog/2026/velocity-is-a-function-of-trust) and [The behavioral enforcement hierarchy](/blog/2026/behavioral-enforcement-hierarchy), I figured I should test my own advice somewhere I couldn't cheat by reading the code fluently. Over three days in December 2026, I built a tool for filming software in Rust and GPU shaders, two things I had never written before. Seeing [Superlogical's visuals](https://x.com/almonk/status/2128782424326738428) made me want that look for my own demos.
 
 The result is [`studio`](https://github.com/understudy-build/studio), a Rust and GPU video renderer. Instead of recording a flat screen capture, it points a virtual camera with optical depth of field at screenshots, live browser recordings, and scripted motion streams, turning them into 3D hardware photos and H.264 showcase videos with no 3D model files. On Apple Silicon, it renders and encodes a 735-frame 1080p clip in 2.30 seconds (~320 fps), and renders multi-surface 4K launch videos 9x faster than headless Chrome and `three.js`.
 
