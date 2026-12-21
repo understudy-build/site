@@ -60,6 +60,45 @@ test('a post card plays its drawing while hovered, then returns to its still', a
   await expect.poll(resting).toBe(true)
 })
 
+test('passing the cursor over a card on the way to another does not start its animation', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const studies = page.getByRole('region', { name: 'Studies' })
+  const passedStudy = studies.getByRole('link', { name: 'fx', exact: true })
+  const targetStudy = studies.getByRole('link', { name: 'mini-fsm', exact: true })
+  await passedStudy.scrollIntoViewIfNeeded()
+
+  const passedDrawing = passedStudy.getByRole('img', { includeHidden: true, name: /\S/ })
+  const targetDrawing = targetStudy.getByRole('img', { includeHidden: true, name: /\S/ })
+  const passedStill = await passedDrawing.screenshot()
+  const targetStill = await targetDrawing.screenshot()
+
+  const passedBox = (await passedStudy.boundingBox())!
+  const targetBox = (await targetStudy.boundingBox())!
+  const y = passedBox.y + passedBox.height / 2
+
+  await page.mouse.move(passedBox.x - 10, y)
+  await page.mouse.move(targetBox.x + targetBox.width / 2, y, { steps: 10 })
+
+  await expect
+    .poll(async () => (await targetDrawing.screenshot()).equals(targetStill))
+    .toBe(false)
+  expect((await passedDrawing.screenshot()).equals(passedStill)).toBe(true)
+
+  const post = page.getByRole('link', { name: 'The Stack', exact: true })
+  await post.scrollIntoViewIfNeeded()
+  const postDrawing = post.getByRole('img', { includeHidden: true, name: /\S/ })
+  const postStill = await postDrawing.screenshot()
+  const postBox = (await post.boundingBox())!
+  const postY = postBox.y + postBox.height / 2
+
+  await page.mouse.move(postBox.x - 10, postY)
+  await page.mouse.move(postBox.x + postBox.width + 10, postY, { steps: 10 })
+  await expect(post.locator('[data-pass]')).toHaveCount(0)
+  expect((await postDrawing.screenshot()).equals(postStill)).toBe(true)
+})
+
 test('posts remain readable and navigable without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()

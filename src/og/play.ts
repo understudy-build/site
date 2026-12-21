@@ -22,16 +22,14 @@ async function develop(photos: Element, { sources }: Image) {
   photos.setAttribute('data-developed', '')
 }
 
-/**
- * Play the drawing of a post card over its still, starting from the still. The pass repeats
- * until the returned function stops it, which fades the still back in.
- */
-export async function play(holder: HTMLElement) {
-  const svg = holder.querySelector('svg')!
-  const still = svg.querySelector<SVGElement>('[data-still]')!
+async function loadImage(holder: HTMLElement, signal: AbortSignal) {
   const image = await drawings[holder.dataset.drawing!]()
-  await develop(svg.querySelector('[data-photos]')!, image)
+  if (signal.aborted) return undefined
+  await develop(holder.querySelector('[data-photos]')!, image)
+  return signal.aborted ? undefined : image
+}
 
+function mountPass(svg: Element, still: SVGElement) {
   // A pass still fading out gives way to this one.
   for (const stale of svg.querySelectorAll('[data-pass]')) stale.remove()
   for (const animation of still.getAnimations()) animation.cancel()
@@ -39,6 +37,21 @@ export async function play(holder: HTMLElement) {
   pass.setAttribute('data-pass', '')
   still.after(pass)
   still.style.opacity = '0'
+  return pass
+}
+
+/**
+ * Play the drawing of a post card over its still, starting from the still. The pass repeats
+ * until the returned function stops it, which fades the still back in.
+ */
+export async function play(holder: HTMLElement, signal: AbortSignal) {
+  const loaded = await loadImage(holder, signal)
+  if (!loaded) return async () => {}
+  const image = loaded
+
+  const svg = holder.querySelector('svg')!
+  const still = svg.querySelector<SVGElement>('[data-still]')!
+  const pass = mountPass(svg, still)
 
   const start = performance.now()
   function paint(now: number) {

@@ -1,25 +1,35 @@
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+import { dwell } from '~/lib/dwell'
 
 /**
- * Play the drawing a post card holds while the card is hovered or focused. The player and the
- * drawing load on the first hover, so the page ships neither.
+ * Play the drawing a post card holds while the reader dwells on or focuses the card. The player
+ * and the drawing load on the first intentional hover, so the page ships neither.
  */
-export function hover(card: HTMLAnchorElement, holder: HTMLElement) {
+export function hover(
+  card: HTMLAnchorElement,
+  holder: HTMLElement,
+  signal?: AbortSignal,
+) {
+  let session: AbortController | undefined
   let stop: Promise<() => Promise<void>> | undefined
-  async function start() {
+
+  async function start(sessionSignal: AbortSignal) {
     const { play } = await import('./play')
-    return play(holder)
+    if (sessionSignal.aborted) return async () => {}
+    return play(holder, sessionSignal)
   }
-  function enter(event: Event) {
-    if (reduced.matches || (event as PointerEvent).pointerType === 'touch') return
-    stop ??= start()
-  }
-  function leave() {
-    void stop?.then((stop) => stop())
-    stop = undefined
-  }
-  card.addEventListener('pointerenter', enter)
-  card.addEventListener('pointerleave', leave)
-  card.addEventListener('focus', enter)
-  card.addEventListener('blur', leave)
+
+  dwell(card, {
+    signal,
+    enter() {
+      session = new AbortController()
+      stop = start(session.signal)
+    },
+    leave() {
+      session?.abort()
+      session = undefined
+      const current = stop
+      stop = undefined
+      void current?.then((stop) => stop())
+    },
+  })
 }

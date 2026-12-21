@@ -57,6 +57,7 @@ const ui = UI_STRINGS.en
 
 <script>
   import { animate } from 'motion/mini'
+  import { dwell } from '~/lib/dwell'
   import { hover } from '~/og/hover'
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -82,12 +83,13 @@ const ui = UI_STRINGS.en
       .animate({ opacity: [0, 0, 1, 1, 0], offset: [0, 0.56, 0.66, 0.85, 1] }, timing)
   }
 
-  function bindSphere(card: HTMLAnchorElement, sphere: SVGElement) {
+  function bindSphere(card: HTMLAnchorElement, sphere: SVGElement, signal: AbortSignal) {
     // Trace over a faint copy so the sphere stays legible between passes.
     const tracing = sphere.cloneNode(true) as SVGElement
     tracing.removeAttribute('data-sphere')
     tracing.style.opacity = '0'
     const fade = { duration: 0.32, ease: 'easeInOut' as const }
+    let active = false
 
     function reset() {
       for (const animation of tracing.getAnimations({ subtree: true })) animation.cancel()
@@ -97,37 +99,38 @@ const ui = UI_STRINGS.en
       tracing.style.opacity = '0'
     }
 
-    card.addEventListener('pointerenter', (event) => {
-      if (reduced.matches || event.pointerType === 'touch') return
-      if (!tracing.isConnected) {
-        sphere.after(tracing)
-        traceSphere(tracing)
-      }
-      void animate(sphere, { opacity: 0.14 }, fade)
-      void animate(tracing, { opacity: 1 }, fade)
-    })
-    card.addEventListener('pointerleave', async () => {
-      if (!tracing.isConnected) return
-      void animate(sphere, { opacity: 1 }, fade)
-      await animate(tracing, { opacity: 0 }, fade)
-      reset()
-    })
-    reduced.addEventListener('change', reset)
-    document.addEventListener(
-      'astro:before-swap',
-      () => {
-        reduced.removeEventListener('change', reset)
-        reset()
+    dwell(card, {
+      signal,
+      enter() {
+        active = true
+        if (!tracing.isConnected) {
+          sphere.after(tracing)
+          traceSphere(tracing)
+        }
+        void animate(sphere, { opacity: 0.14 }, fade)
+        void animate(tracing, { opacity: 1 }, fade)
       },
-      { once: true },
-    )
+      async leave() {
+        active = false
+        if (!tracing.isConnected) return
+        if (signal.aborted || reduced.matches) {
+          reset()
+          return
+        }
+        void animate(sphere, { opacity: 1 }, fade)
+        await animate(tracing, { opacity: 0 }, fade)
+        if (!active) reset()
+      },
+    })
+    signal.addEventListener('abort', reset, { once: true })
   }
 
-  function bindGlobe(card: HTMLAnchorElement, map: Element) {
+  function bindGlobe(card: HTMLAnchorElement, map: Element, signal: AbortSignal) {
     const countries = map.querySelector('#earth-countries')!
     const grid = map.querySelector('[data-grid]')!
     const rays = map.querySelector('[data-rays]')!
     let turn = 0
+    let active = false
     let animation: Animation | undefined
     let projection: ReturnType<typeof loadGlobe> | undefined
 
@@ -143,37 +146,44 @@ const ui = UI_STRINGS.en
       return animation
     }
 
-    card.addEventListener('pointerenter', async (event) => {
-      if (reduced.matches || event.pointerType === 'touch') return
-      const start = turn
-      const spin = moveRays(96, { duration: 6000, iterations: Infinity })
-      projection ??= loadGlobe()
-      const project = await projection
-      function paint() {
-        if (spin !== animation) return
-        if (!map.isConnected || reduced.matches) {
-          spin.pause()
+    dwell(card, {
+      signal,
+      async enter() {
+        active = true
+        const start = turn
+        const spin = moveRays(96, { duration: 6000, iterations: Infinity })
+        projection ??= loadGlobe()
+        const project = await projection
+        function paint() {
+          if (!active || spin !== animation) return
+          if (!map.isConnected || reduced.matches) {
+            spin.pause()
+            return
+          }
+          const progress = spin.effect?.getComputedTiming().progress
+          if (typeof progress !== 'number') return
+          turn = (start + progress) % 1
+          const frame = project(turn)
+          countries.setAttribute('d', frame.land)
+          grid.setAttribute('d', frame.grid)
+          requestAnimationFrame(paint)
+        }
+        requestAnimationFrame(paint)
+      },
+      leave() {
+        active = false
+        if (animation?.playState !== 'running') return
+        if (signal.aborted || reduced.matches) {
+          animation.cancel()
           return
         }
-        const progress = spin.effect?.getComputedTiming().progress
-        if (typeof progress !== 'number') return
-        turn = (start + progress) % 1
-        const frame = project(turn)
-        countries.setAttribute('d', frame.land)
-        grid.setAttribute('d', frame.grid)
-        requestAnimationFrame(paint)
-      }
-      requestAnimationFrame(paint)
-    })
-
-    card.addEventListener('pointerleave', () => {
-      if (animation?.playState !== 'running') return
-      // Hold the last rendered longitude. Only the rays coast to a stop.
-      moveRays(2, {
-        duration: 250,
-        easing: 'cubic-bezier(0.33, 0.67, 0.67, 1)',
-        fill: 'forwards',
-      })
+        // Hold the last rendered longitude. Only the rays coast to a stop.
+        moveRays(2, {
+          duration: 250,
+          easing: 'cubic-bezier(0.33, 0.67, 0.67, 1)',
+          fill: 'forwards',
+        })
+      },
     })
   }
 
@@ -224,10 +234,10 @@ const ui = UI_STRINGS.en
     }
   }
 
-  function bindSteps(card: HTMLAnchorElement, drawing: Element) {
+  function bindSteps(card: HTMLAnchorElement, drawing: Element, signal: AbortSignal) {
     const route = drawing.querySelector('[data-route]')
     const step = route ? followRoute(route) : swapProviders(drawing)
-    let hovered = false
+    let active = false
     let running = false
 
     // Always land on a node or a seated provider, even on a brief hover.
@@ -236,31 +246,36 @@ const ui = UI_STRINGS.en
       running = true
       do {
         await step()
-        if (!route && hovered) await new Promise((resolve) => setTimeout(resolve, 600))
-      } while (hovered && card.isConnected && !reduced.matches)
+        if (!route && active) await new Promise((resolve) => setTimeout(resolve, 600))
+      } while (active && card.isConnected && !reduced.matches)
       running = false
     }
-    card.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'touch') return
-      hovered = true
-      void play()
+
+    dwell(card, {
+      signal,
+      enter() {
+        active = true
+        void play()
+      },
+      leave() {
+        active = false
+      },
     })
-    card.addEventListener('pointerleave', () => {
-      hovered = false
-    })
-    card.addEventListener('focus', play)
   }
 
   document.addEventListener('astro:page-load', () => {
+    const scope = new AbortController()
+    document.addEventListener('astro:before-swap', () => scope.abort(), { once: true })
+
     for (const holder of document.querySelectorAll<HTMLElement>('[data-drawing]'))
-      hover(holder.closest('a')!, holder)
+      hover(holder.closest('a')!, holder, scope.signal)
     for (const drawing of document.querySelectorAll('.study-drawing')) {
       const card = drawing.closest('a')!
       const sphere = drawing.querySelector<SVGElement>('[data-sphere]')
       const map = drawing.querySelector('[data-daylight]')
-      if (map) bindGlobe(card, map)
-      else if (sphere) bindSphere(card, sphere)
-      else bindSteps(card, drawing)
+      if (map) bindGlobe(card, map, scope.signal)
+      else if (sphere) bindSphere(card, sphere, scope.signal)
+      else bindSteps(card, drawing, scope.signal)
     }
   })
 </script>
